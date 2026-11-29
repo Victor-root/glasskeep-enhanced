@@ -162,6 +162,25 @@ export function richDocToHTML(doc) {
   }
 }
 
+/** The font families a note's text is set in (the editor's font menu), each
+ *  with the text it shows in it: Map family -> text. Empty for content
+ *  that picks none. */
+export function contentFontTexts(content) {
+  const fonts = new Map();
+  if (typeof content !== "string" || !content.includes('"fontFamily"')) return fonts;
+  const walk = (node) => {
+    if (!node) return;
+    if (node.type === "text" && node.text) {
+      const family = node.marks?.find((m) => m.type === "textStyle" && m.attrs?.fontFamily)?.attrs.fontFamily;
+      if (family) fonts.set(family, (fonts.get(family) || "") + node.text);
+      return;
+    }
+    if (Array.isArray(node.content)) node.content.forEach(walk);
+  };
+  walk(parseRichDoc(content));
+  return fonts;
+}
+
 /** Walk a Tiptap doc and return a plain-text version (for previews / search). */
 function richDocToPlain(doc) {
   if (!doc) return "";

@@ -1,4 +1,5 @@
 import React, { Activity, useEffect, useMemo, useState } from "react";
+import { contentFontTexts } from "../../utils/richText.js";
 
 // Steps rendered once after start, each from a note of the user's of that type.
 const STEPS = [
@@ -26,8 +27,8 @@ const REF_PROPS = [
  * hidden (React's Activity: no effect runs, nothing is shown or fetched), so
  * the first note the user opens is not also the first time that code and the
  * editor run: on a phone that first time cost about three times as much and
- * dropped frames as the note came in. The font faces of the symbols a note
- * shows are loaded at the same time. `modal` is the app's note modal element,
+ * dropped frames as the note came in. The font faces a note shows (its
+ * symbols, the fonts picked in its text) are loaded at the same time. `modal` is the app's note modal element,
  * rendered here with a real note's content in place of the closed state.
  * Stops for good as soon as a note opens.
  */
@@ -38,11 +39,21 @@ export default function NoteWarmup({ modal, notes, active }) {
   const done = step >= STEPS.length;
   useEffect(() => {
     if (!active || !document.fonts) return;
-    const family = getComputedStyle(document.body).fontFamily;
-    for (const weight of [400, 700]) {
-      document.fonts.load(`${weight} 16px ${family}`, NOTE_SYMBOLS).catch(() => { /* fallback font: nothing to load */ });
+    const load = (family, text) => {
+      for (const weight of [400, 700]) {
+        document.fonts.load(`${weight} 16px ${family}`, text).catch(() => { /* fallback font: nothing to load */ });
+      }
+    };
+    load(getComputedStyle(document.body).fontFamily, NOTE_SYMBOLS);
+    // The fonts picked in the notes, with the characters they show: the
+    // first opening of such a note otherwise loaded them as it came in, and
+    // laid the note out and drew it again once each had arrived.
+    const fonts = new Map();
+    for (const note of notes) {
+      for (const [family, text] of contentFontTexts(note.content)) fonts.set(family, (fonts.get(family) || "") + text);
     }
-  }, [active]);
+    fonts.forEach((text, family) => load(family, text));
+  }, [active, notes]);
   useEffect(() => {
     if (!active || done) return undefined;
     const timer = setTimeout(() => setStep((s) => s + 1), STEP_MS);

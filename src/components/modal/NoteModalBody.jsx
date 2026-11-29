@@ -10,6 +10,7 @@ import { renderSafeMarkdown, linkifyContactsHTML } from "../../utils/markdown.js
 import { contentToHTML, serializeRichContent, isRichContent } from "../../utils/richText.js";
 import { parseAudioContent, totalClipsBytes } from "../../utils/audioNote.js";
 import { domSelectionToCleanPlainText } from "../../utils/richTextClipboard.js";
+import useStableCallback from "../../hooks/useStableCallback.js";
 
 // Outbound-only clipboard hook for the read-only viewer. Mirrors what
 // editorProps.clipboardTextSerializer does for the Tiptap editor:
@@ -120,6 +121,10 @@ export default function NoteModalBody({
     [setMBody],
   );
 
+  // Same function from one render to the next, so the checklist (memoized)
+  // does not render all its rows again each time the note does.
+  const syncEntries = useStableCallback(syncChecklistItems);
+
   // Shared by the text note body and the draw note's text body.
   const richTextProps = {
     editable: !noteReadOnly,
@@ -179,7 +184,7 @@ export default function NoteModalBody({
           <ChecklistEditor
             entries={mItems}
             setEntries={setMItems}
-            syncEntries={syncChecklistItems}
+            syncEntries={syncEntries}
             insertPosition={checklistInsertPosition}
             removeSectionBehavior={checklistRemoveSectionBehavior}
             noteId={noteId}

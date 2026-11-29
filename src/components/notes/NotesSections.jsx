@@ -23,12 +23,12 @@ function NotesSections({
   onCtrlSelect,
   activeTagFilter,
   onReorder,
-  currentUser,
+  currentUserId,
   listView,
   notesLoading,
   filteredEmptyWithSearch,
   allEmpty,
-  syncStatus,
+  offline,
   windowWidth,
   onEmptyTrash,
 }) {
@@ -62,7 +62,7 @@ function NotesSections({
       onToggleSelect={onToggleSelect}
       onCtrlSelect={onCtrlSelect}
       disablePin={disablePin}
-      currentUser={currentUser}
+      currentUserId={currentUserId}
       maxPreviewItems={maxPreviewItems}
     />
   );
@@ -121,7 +121,7 @@ function NotesSections({
             <p className="text-gray-500 dark:text-gray-400">
               {activeTagFilter === "TRASHED" ? t("noTrashedNotes") : activeTagFilter === "ARCHIVED" ? t("noMatchingNotes") : activeTagFilter === REMINDERS ? t("noRemindersYet") : t("noNotesYet")}
             </p>
-            {syncStatus?.syncState === "offline" && (
+            {offline && (
               <p className="mt-2 text-sm text-amber-500 dark:text-amber-400">
                 {t("offlineViewNotLoaded")}
               </p>
@@ -136,5 +136,5 @@ function NotesSections({
 // useStableCallback handlers + value-stable state), so the grid no longer
 // re-renders when App re-renders for unrelated reasons (a toast auto-dismissing, opening
 // a modal/panel, typing in the composer). It still updates when notes,
-// selection, dark mode, sync status, etc. actually change.
+// selection, dark mode, going offline, etc. actually change.
 export default React.memo(NotesSections);

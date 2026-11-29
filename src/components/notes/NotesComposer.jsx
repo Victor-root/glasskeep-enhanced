@@ -99,7 +99,7 @@ export default function NotesComposer({
                       selected={false}
                       onToggleSelect={() => {}}
                       disablePin={true}
-                      currentUser={currentUser}
+                      currentUserId={currentUser?.id}
                       maxPreviewItems={4}
                     />
                   ))}

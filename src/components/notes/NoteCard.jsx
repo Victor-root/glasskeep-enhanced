@@ -25,7 +25,7 @@ function NoteCard({
   onToggleSelect = () => {},
   onCtrlSelect = () => {},
   disablePin = false,
-  currentUser,
+  currentUserId,
   maxPreviewItems = 8,
 }) {
   const isChecklist = n.type === "checklist";
@@ -358,7 +358,7 @@ function NoteCard({
 
       {(() => {
         const collabs = Array.isArray(n.collaborators) ? n.collaborators : [];
-        const isCollab = collabs.length > 0 || (n.user_id && currentUser && n.user_id !== currentUser.id);
+        const isCollab = collabs.length > 0 || (n.user_id && currentUserId && n.user_id !== currentUserId);
         return (
           <NoteCardFooter
             tags={allTags}

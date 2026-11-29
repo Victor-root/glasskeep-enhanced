@@ -285,12 +285,14 @@ function NotesUI({
         onCtrlSelect={onCtrlSelect}
         activeTagFilter={activeTagFilter}
         onReorder={onReorder}
-        currentUser={currentUser}
+        currentUserId={currentUser?.id}
         listView={listView}
         notesLoading={notesLoading}
         filteredEmptyWithSearch={filteredEmptyWithSearch}
         allEmpty={allEmpty}
-        syncStatus={syncStatus}
+        // Only whether it is offline: the sync state changes on every save, and
+        // the whole grid rendered again each time.
+        offline={syncStatus?.syncState === "offline"}
         windowWidth={windowWidth}
         onEmptyTrash={onEmptyTrash}
       />

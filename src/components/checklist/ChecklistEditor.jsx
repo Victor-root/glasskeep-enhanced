@@ -46,7 +46,7 @@ import {
  * in the "Done" area, so unchecking them restores them to their exact
  * original slot.
  */
-export default function ChecklistEditor({
+function ChecklistEditor({
   entries,
   setEntries,
   syncEntries,
@@ -404,3 +404,6 @@ export default function ChecklistEditor({
   );
 }
 
+// Memoized: the note renders often (it coming in, scrolling, the keyboard)
+// without the list changing, and a long list's rows all rendered again.
+export default React.memo(ChecklistEditor);
