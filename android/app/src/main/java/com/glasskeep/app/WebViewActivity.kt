@@ -107,6 +107,17 @@ class WebViewActivity : AppCompatActivity() {
             runOnUiThread { downloads.downloadNamed(url, name, mimeType) }
         }
 
+        /** A file saved where the user picks (the notes backup). */
+        @JavascriptInterface
+        fun downloadFileAs(url: String, name: String, mimeType: String) {
+            runOnUiThread { downloads.downloadNamedAs(url, name, mimeType) }
+        }
+
+        @JavascriptInterface
+        fun saveBlobFileAs(base64Data: String, filename: String, mimeType: String) {
+            downloads.saveBlobFileAs(base64Data, filename, mimeType)
+        }
+
         /** Off while the page draws its own scrollbar, under its header,
          *  which the WebView's (always on top) cannot do. */
         @JavascriptInterface

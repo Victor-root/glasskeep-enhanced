@@ -18,6 +18,7 @@ Headline features: **file attachments** on notes, with a **ZIP backup** that car
 - 💾 **Export without the server**: when the server cannot be reached, *Export all notes* saves the notes kept on the device instead of failing, in the same JSON format as the server's export (which the import reads back). The attached files are left out, as they stay on the server, and a message says so.
 
 ### 🔄 Changed
+- 💾 **Choose where backups go in the Android app** (1.6.0): *Export all notes* opens the phone's file picker to choose the folder and the name, instead of saving to Downloads straight away. Attachments and images saved from a note still go to Downloads. Where the device has no file picker, the backup goes to Downloads as before.
 - 📺 **Android TV welcome page in tiles** (1.6.0): the permissions sit side by side across the screen, all of them visible at once, instead of a list to scroll down.
 - 🧩 **Tighter notes grid**: each note now goes into the shortest column, so a column of long notes no longer leaves a hole beside it. The first time, some notes may sit in a different spot than before; their order is unchanged.
 - 📎 The note footer's **Image** button is now **Attach**, with a paperclip, and attached files sit at the bottom of the note.

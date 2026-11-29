@@ -174,11 +174,13 @@ export async function attachmentLink(noteId, id, { inline = false } = {}) {
   return new URL(url, window.location.origin).href;
 }
 
-// The app's download manager, or a plain link click for the browser to take
-// from there.
-export function saveFromLink(url, name, mime) {
-  if (window.AndroidTheme?.downloadFile) {
-    window.AndroidTheme.downloadFile(url, name, mime || "application/octet-stream");
+// The app's download manager (or, with `chooseLocation`, the place the user
+// picks), or a plain link click for the browser to take from there.
+export function saveFromLink(url, name, mime, { chooseLocation = false } = {}) {
+  const app = window.AndroidTheme;
+  const save = chooseLocation && app?.downloadFileAs ? "downloadFileAs" : app?.downloadFile ? "downloadFile" : null;
+  if (save) {
+    app[save](url, name, mime || "application/octet-stream");
     return;
   }
   const a = document.createElement("a");

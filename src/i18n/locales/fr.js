@@ -491,7 +491,7 @@ loginUnexpectedError: "Impossible de se connecter. Vérifiez votre réseau et r�
   failedUpdateAdminSettings: "Échec de la mise à jour des paramètres administrateur",
   failedDeleteUser: "Échec de la suppression de l’utilisateur",
   exportFailed: "Échec de l’export",
-  exportFromDeviceDone: "Le serveur est injoignable : les {count} note(s) gardée(s) sur cet appareil ont été enregistrée(s), sans leurs pièces jointes, qui restent sur le serveur.",
+  exportFromDeviceDone: "Le serveur est injoignable : la sauvegarde contient les {count} note(s) gardée(s) sur cet appareil, sans leurs pièces jointes, qui restent sur le serveur.",
   importFailed: "Échec de l’import",
   importedNotesSuccessfully: "{count} note(s) importée(s) avec succès.",
   importedWithSkipped: "{count} note(s) importée(s), {skipped} doublon(s) ignoré(s).",

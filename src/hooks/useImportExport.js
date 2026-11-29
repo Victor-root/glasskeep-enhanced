@@ -102,7 +102,7 @@ export default function useImportExport(token, { currentUser, sessionId, loadNot
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: "application/json;charset=utf-8",
     });
-    return triggerBlobDownload(filename, blob);
+    return triggerBlobDownload(filename, blob, { chooseLocation: true });
   };
 
   // The server out of reach: the notes kept on this device, in the server's
@@ -145,7 +145,7 @@ export default function useImportExport(token, { currentUser, sessionId, loadNot
     try {
       if (withAttachments) {
         const { url } = await api("/notes/export/link", { method: "POST", token });
-        saveFromLink(new URL(url, window.location.origin).href, `${base}.zip`, "application/zip");
+        saveFromLink(new URL(url, window.location.origin).href, `${base}.zip`, "application/zip", { chooseLocation: true });
         return;
       }
       const payload = await api("/notes/export", { token });
