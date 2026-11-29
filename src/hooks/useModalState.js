@@ -239,24 +239,6 @@ export default function useModalState({ notes, currentUser, closeModalRef }) {
 
   // ─── UI Effects ───
 
-  // Lock body scroll on modal & image viewer (compensate scrollbar width to prevent layout shift)
-  useEffect(() => {
-    if (!open && !imgViewOpen) return;
-    // Touch screens draw scrollbars over the page: nothing to make up for,
-    // and measuring would lay the page out while the note opens.
-    const scrollbarW = window.matchMedia?.("(pointer: coarse)").matches
-      ? 0
-      : window.innerWidth - document.documentElement.clientWidth;
-    const prevOverflow = document.body.style.overflow;
-    const prevPaddingRight = document.body.style.paddingRight;
-    document.body.style.overflow = "hidden";
-    if (scrollbarW > 0) document.body.style.paddingRight = `${scrollbarW}px`;
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      document.body.style.paddingRight = prevPaddingRight;
-    };
-  }, [open, imgViewOpen]);
-
   // Close image viewer if modal closes
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the image viewer is also opened and closed on its own; this only reacts to the modal closing

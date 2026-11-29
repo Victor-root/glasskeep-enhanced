@@ -2,6 +2,8 @@
 // enter / exit / mode-switch animations.
 // Part of the global stylesheet, assembled in order by ../globalCSS.js.
 
+import { NOTE_UNCOVER_MS } from "../../components/modal/noteModalLayout.js";
+
 export const modalAnimationsCSS = `
 /* clamp for text preview */
 .line-clamp-6 {
@@ -74,6 +76,10 @@ export const modalAnimationsCSS = `
 .note-modal-anim--full.closing { animation-name: noteModalOutFull; }
 .note-scrim-anim         { animation: scrimFadeIn  200ms ease-out both; }
 .note-scrim-anim.closing { animation: scrimFadeOut 180ms ease-in  both; }
+/* Full screen, the note leaves once the notes behind it are drawn again
+   (noteModalLayout.js): until then it stays as it is. */
+.note-scrim-anim--full.closing,
+.note-modal-anim--full.closing { animation-delay: ${NOTE_UNCOVER_MS}ms; }
 /* Held at their first keyframe until the note's first frame is out (NoteModal). */
 .note-scrim-anim[data-entrance-waiting],
 .note-scrim-anim[data-entrance-waiting] > .note-modal-anim { animation-play-state: paused; }

@@ -1,3 +1,5 @@
+import { NOTE_UNCOVER_MS } from "../components/modal/noteModalLayout.js";
+
 /**
  * Opening and closing of the primary note modal, the app's regular one:
  * open a note from anywhere (card, deep link, notification, side-by-side
@@ -15,6 +17,7 @@ export default function usePrimaryNoteModal({
   setSidebarOpen,
   setSbsSuppressOpenReplay,
   dismissNoteReminders,
+  noteFillsScreen,
 }) {
   const {
     setActiveId, activeIdRef, setOpen, setViewMode, setConfirmDeleteOpen,
@@ -89,7 +92,7 @@ export default function usePrimaryNoteModal({
         setShowModalFmt(false);
         setIsModalClosing(false);
         noteAi.resetNoteAiAfterClose();
-      }, MODAL_FADE_DURATION);
+      }, MODAL_FADE_DURATION + (noteFillsScreen ? NOTE_UNCOVER_MS : 0));
     };
     if (noteAiOpen) {
       setNoteAiOpen(false);

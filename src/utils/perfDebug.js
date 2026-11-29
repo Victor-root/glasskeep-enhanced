@@ -4,7 +4,27 @@
 // is absent and this does nothing.
 
 const CAPTURE_MS = 1500;
+// How long the page's own entries are kept: a capture reports from a second
+// before it starts (the tap that started it).
+const KEEP_MS = CAPTURE_MS + 1000;
 let described = false;
+let recent = null;
+
+// One set of observers for the whole session, started with the first capture:
+// starting them for each capture, buffered entries and all, cost tens of
+// milliseconds on a slow phone, on the tap it was measuring.
+function observeRecentEntries() {
+  if (recent) return;
+  recent = [];
+  const supported = PerformanceObserver.supportedEntryTypes || [];
+  for (const type of ["long-animation-frame", "event"]) {
+    if (!supported.includes(type)) continue;
+    new PerformanceObserver((list) => {
+      const since = performance.now() - KEEP_MS;
+      recent = recent.filter((e) => e.startTime >= since).concat(list.getEntries());
+    }).observe(type === "event" ? { type, buffered: true, durationThreshold: 16 } : { type, buffered: true });
+  }
+}
 
 const round = (n) => Math.round(n * 10) / 10;
 
@@ -40,26 +60,17 @@ export function perfCapture(label) {
     described = true;
     send(bridge, `page: ${navigator.userAgent}, ${window.innerWidth}x${window.innerHeight} @${window.devicePixelRatio}x`);
   }
+  observeRecentEntries();
   const origin = performance.now();
   const gaps = [];
-  const entries = [];
-  const observers = [];
-  const supported = PerformanceObserver.supportedEntryTypes || [];
-  for (const type of ["long-animation-frame", "event"]) {
-    if (!supported.includes(type)) continue;
-    const observer = new PerformanceObserver((list) => entries.push(...list.getEntries()));
-    observer.observe(type === "event" ? { type, buffered: true, durationThreshold: 16 } : { type, buffered: true });
-    observers.push(observer);
-  }
 
   const report = () => {
-    for (const observer of observers) observer.disconnect();
     const sorted = [...gaps].sort((a, b) => a - b);
     const typical = sorted[Math.floor(sorted.length / 2)] || 0;
     const late = gaps.filter((g) => g > typical * 1.5).length;
     send(bridge, `${label}: page frames ${gaps.length}, typical gap ${round(typical)}ms, late ${late}, longest ${round(sorted.at(-1) || 0)}ms`);
     send(bridge, `${label}: page gaps ${gaps.map((g) => Math.round(g)).join(" ")}`);
-    for (const e of entries) {
+    for (const e of recent) {
       if (e.startTime < origin - 1000) continue;
       if (e.entryType === "event") {
         send(bridge, `${label}: ${e.name} at +${round(e.startTime - origin)}ms, waited ${round(e.processingStart - e.startTime)}ms,` +

@@ -2,6 +2,7 @@ import React from "react";
 import { t } from "../../i18n";
 import ModalHeader from "./ModalHeader.jsx";
 import ModalFooter from "./ModalFooter.jsx";
+import { noteModalFillsScreen } from "./noteModalLayout.js";
 import Sheet from "../common/Sheet.jsx";
 import NoteAiChatPanel from "../notes/NoteAiChatPanel.jsx";
 import ModalImagesGrid from "./ModalImagesGrid.jsx";
@@ -428,13 +429,36 @@ export default function NoteModal({
   );
 
   // Force mobile layout when running inside Android WebView (tablets)
-  const mobileLayout = windowWidth < 640 || isLandscapeMobile || isWebView;
+  const mobileLayout = noteModalFillsScreen(windowWidth, isLandscapeMobile, isWebView);
 
   // Full screen, the open note hides the notes: once it has come in, until it
   // starts leaving, they are left out of rendering (html[data-gk-page-covered]).
   const [cameIn, setCameIn] = React.useState(false);
   if (!open && cameIn) setCameIn(false);
   useRootFlag("data-gk-page-covered", mobileLayout && open && cameIn && !isModalClosing);
+
+  // The page behind stays still while the note is open, its scrollbar's
+  // width made up for where scrollbars take room. Full screen, only while the
+  // note covers it: locking or freeing the page's scroll has the browser
+  // redraw what lies under the note, which added to the note's own drawing
+  // as it came in, and is done with the notes coming back before it leaves.
+  const pageLocked = open && (mobileLayout ? cameIn && !isModalClosing : true);
+  React.useEffect(() => {
+    if (!pageLocked) return undefined;
+    // Touch screens draw scrollbars over the page: nothing to make up for,
+    // and measuring would lay the page out while the note opens.
+    const scrollbarW = window.matchMedia?.("(pointer: coarse)").matches
+      ? 0
+      : window.innerWidth - document.documentElement.clientWidth;
+    const prevOverflow = document.body.style.overflow;
+    const prevPaddingRight = document.body.style.paddingRight;
+    document.body.style.overflow = "hidden";
+    if (scrollbarW > 0) document.body.style.paddingRight = `${scrollbarW}px`;
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.body.style.paddingRight = prevPaddingRight;
+    };
+  }, [pageLocked]);
 
   // Its entrance waits for its first frame: laying the note out and painting
   // it the first time takes long (most of all on a cold start), and an
@@ -590,7 +614,7 @@ export default function NoteModal({
     <>
       <div
         ref={scrimRef}
-        className={`modal-scrim note-scrim-anim${isModalClosing ? ' closing' : ''} fixed inset-0 ${mobileLayout ? 'bg-black' : 'bg-black/40 max-sm:bg-black'} z-40 flex items-center justify-center ${noteAiSidebarLayout && noteAiAvailable ? 'gap-2' : ''} overscroll-contain`}
+        className={`modal-scrim note-scrim-anim${mobileLayout && !splitMode ? ' note-scrim-anim--full' : ''}${isModalClosing ? ' closing' : ''} fixed inset-0 ${mobileLayout ? 'bg-black' : 'bg-black/40 max-sm:bg-black'} z-40 flex items-center justify-center ${noteAiSidebarLayout && noteAiAvailable ? 'gap-2' : ''} overscroll-contain`}
         data-split-mode={splitMode ? "true" : undefined}
         data-split-side={splitMode ? splitSide : undefined}
         data-split-closing={splitClosing ? "true" : undefined}

@@ -81,6 +81,7 @@ import { useStableCallback } from "./hooks/useStableCallback.js";
 import InstanceUnlockScreen from "./components/lock/InstanceUnlockScreen.jsx";
 import LockedBanner from "./components/lock/LockedBanner.jsx";
 import { GRADIENT_BUTTON_CLASSES } from "./components/common/fieldClasses.js";
+import { noteModalFillsScreen } from "./components/modal/noteModalLayout.js";
 
 /** ---------- App ---------- */
 export default function App() {
@@ -633,6 +634,7 @@ export default function App() {
     setSidebarOpen,
     setSbsSuppressOpenReplay,
     dismissNoteReminders,
+    noteFillsScreen: noteModalFillsScreen(windowWidth, isLandscapeMobile, isWebView),
   });
 
   // The side-by-side right pane keeps its own closeNoteIfOpen here.
