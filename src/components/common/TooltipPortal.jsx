@@ -15,11 +15,14 @@ export default function TooltipPortal() {
       return { label, x: rect.left + rect.width / 2, y: below ? rect.bottom : rect.top, below };
     };
 
-    // Desktop: mouse pointer only (pointerType === 'mouse' excludes touch/pen)
+    // Desktop: mouse pointer only (pointerType === 'mouse' excludes touch/pen).
+    // A click puts the tooltip away, as desktop apps do, until the pointer
+    // leaves what was clicked: it stayed over the menu the click opened.
+    let clicked = null;
     const show = (e) => {
       if (e.pointerType !== 'mouse') return;
       const el = e.target.closest('[data-tooltip]');
-      if (!el) return;
+      if (!el || el === clicked) return;
       clearTimeout(timer);
       timer = setTimeout(() => {
         const data = getTooltipData(el);
@@ -28,6 +31,13 @@ export default function TooltipPortal() {
     };
     const hide = (e) => {
       if (e.pointerType !== 'mouse') return;
+      if (clicked && !clicked.contains(e.relatedTarget)) clicked = null;
+      clearTimeout(timer);
+      setTooltip(null);
+    };
+    const putAway = (e) => {
+      if (e.pointerType !== 'mouse') return;
+      clicked = e.target.closest('[data-tooltip]');
       clearTimeout(timer);
       setTooltip(null);
     };
@@ -55,6 +65,7 @@ export default function TooltipPortal() {
 
     document.addEventListener('pointerover', show);
     document.addEventListener('pointerout', hide);
+    document.addEventListener('pointerdown', putAway, true);
     document.addEventListener('touchstart', touchStart, { passive: true });
     document.addEventListener('touchend', touchEnd);
     document.addEventListener('touchmove', touchCancel, { passive: true });
@@ -63,6 +74,7 @@ export default function TooltipPortal() {
       clearTimeout(hideTimer);
       document.removeEventListener('pointerover', show);
       document.removeEventListener('pointerout', hide);
+      document.removeEventListener('pointerdown', putAway, true);
       document.removeEventListener('touchstart', touchStart);
       document.removeEventListener('touchend', touchEnd);
       document.removeEventListener('touchmove', touchCancel);
