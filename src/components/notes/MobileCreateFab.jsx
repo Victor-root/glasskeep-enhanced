@@ -74,10 +74,12 @@ export default function MobileCreateFab({
           open of this menu doesn't pay the one-off blur-shader compile cost
           (the cold-start lag). See .gk-backdrop-warm in globalCSS. */}
       <div aria-hidden="true" className="gk-backdrop-warm" />
-      {/* Above the sticky header (z-40), under the dial. */}
+      {/* Above the sticky header (z-40), under the dial. Hidden once faded
+          out: left at opacity 0 over the page, its blur still cost the GPU
+          at every frame (a scroll, a note or sheet coming in). */}
       <div
-        className={`fixed inset-0 z-[45] transition-opacity duration-200 ease-out backdrop-blur-[2px] ${
-          open ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+        className={`fixed inset-0 z-[45] transition-[opacity,visibility] duration-200 ease-out backdrop-blur-[2px] ${
+          open ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none invisible"
         }`}
         style={{ backgroundColor: `rgba(0, 0, 0, ${SCRIM_ALPHA})` }}
       />

@@ -56,11 +56,12 @@ const NoteViewContent = memo(function NoteViewContent({ html, noteViewRef }) {
  * Content area of the note modal: the body of each note type (text,
  * checklist, drawing, audio) in view or edit mode, and the inline
  * "Edited" stamp. NoteModal keys it by mode so switching between view,
- * edit and draw remounts it.
+ * edit and draw remounts it, faded in (`fadeIn`) once the note is open.
  */
 export default function NoteModalBody({
   mType,
   isDrawEdit,
+  fadeIn,
   isDrawView,
   isAudio,
   viewMode,
@@ -148,7 +149,7 @@ export default function NoteModalBody({
 
   return (
     <div
-      className={`${isDrawEdit ? "flex-1 min-h-0 flex flex-col" : isDrawView ? "px-6 pt-3 pb-6 max-sm:px-4 max-sm:pt-1 max-sm:pb-4" : isAudio ? "flex-1 min-h-0 flex flex-col px-4 pt-2 pb-4 sm:px-5 sm:pt-3 sm:pb-5" : "px-6 pt-3 pb-12 max-sm:pt-1 max-sm:pb-4"} ${!isDrawEdit ? "modal-content-fade" : ""}`}
+      className={`${isDrawEdit ? "flex-1 min-h-0 flex flex-col" : isDrawView ? "px-6 pt-3 pb-6 max-sm:px-4 max-sm:pt-1 max-sm:pb-4" : isAudio ? "flex-1 min-h-0 flex flex-col px-4 pt-2 pb-4 sm:px-5 sm:pt-3 sm:pb-5" : "px-6 pt-3 pb-12 max-sm:pt-1 max-sm:pb-4"} ${fadeIn && !isDrawEdit ? "modal-content-fade" : ""}`}
       onClick={onClick}
     >
 

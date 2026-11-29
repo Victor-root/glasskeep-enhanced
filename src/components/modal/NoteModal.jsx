@@ -211,6 +211,15 @@ export default function NoteModal({
   const isDrawEdit = mType === 'draw' && drawMode === 'draw';
   const isDrawView = mType === 'draw' && drawMode !== 'draw';
   const isAudio = mType === 'audio';
+  // The body fades in when the note switches between reading and editing,
+  // not when the note comes in: played along with the entrance, its own
+  // layer was merged back into the note's at the end, which repainted the
+  // whole note at once (a blank frame on a phone).
+  const bodyKey = isDrawEdit ? "draw" : viewMode ? "view" : "edit";
+  const [shownBody, setShownBody] = React.useState({ key: bodyKey, open, switched: false });
+  if (shownBody.key !== bodyKey || shownBody.open !== open) {
+    setShownBody({ key: bodyKey, open, switched: open && shownBody.open });
+  }
   // Cross-server: a mirrored note whose authority peer is unreachable /
   // locked / out of date is read-only. The note stays fully visible; only
   // editing is paused. (The server also rejects content edits as a
@@ -611,7 +620,7 @@ export default function NoteModal({
       >
         <div
           data-keyboard-managed={keyboardManaged ? "" : undefined}
-          className={`note-modal-anim${isModalClosing ? ' closing' : ''}${handoffNoTransition ? ' note-modal-anim--sbs-handoff' : ''}${suppressOpenReplay ? ' note-modal-anim--sbs-suppress-open-replay' : ''} glass-card rounded-none shadow-none w-full max-w-none ${
+          className={`note-modal-anim${mobileLayout && !splitMode ? ' note-modal-anim--full' : ''}${isModalClosing ? ' closing' : ''}${handoffNoTransition ? ' note-modal-anim--sbs-handoff' : ''}${suppressOpenReplay ? ' note-modal-anim--sbs-suppress-open-replay' : ''} glass-card rounded-none shadow-none w-full max-w-none ${
             mobileLayout ? ''
             : isDrawEdit ? 'sm:w-screen sm:max-w-none sm:h-screen sm:!rounded-none'
             : isAudio ? 'sm:w-[92%] sm:max-w-2xl sm:h-[80vh] sm:rounded-2xl'
@@ -630,7 +639,7 @@ export default function NoteModal({
           onMouseUp={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
           onAnimationEnd={(e) => {
-            if (e.target === e.currentTarget && e.animationName === "noteModalIn") setCameIn(true);
+            if (e.target === e.currentTarget && e.animationName.startsWith("noteModalIn")) setCameIn(true);
           }}
           onKeyDown={handleModalKeyDown}
           {...fileDropHandlers}
@@ -740,7 +749,8 @@ export default function NoteModal({
 
             {/* Content area */}
             <NoteModalBody
-              key={isDrawEdit ? 'draw' : viewMode ? 'view' : 'edit'}
+              key={bodyKey}
+              fadeIn={shownBody.switched}
               mType={mType}
               isDrawEdit={isDrawEdit}
               isDrawView={isDrawView}

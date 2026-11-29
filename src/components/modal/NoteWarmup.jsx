@@ -8,6 +8,10 @@ const STEPS = [
   { type: "checklist", viewMode: false },
 ];
 const STEP_MS = 400;
+// Symbols drawn as text in an open note (a checklist row's remove button, the
+// edited stamp's info sign): their font face is a part of its own, which the
+// first note opened would otherwise load, laying the whole page out again.
+const NOTE_SYMBOLS = "\u2715\u24d8";
 
 // The note modal's ref props: the hidden copy gets its own, so it never points
 // the real modal's refs at its elements.
@@ -22,7 +26,8 @@ const REF_PROPS = [
  * hidden (React's Activity: no effect runs, nothing is shown or fetched), so
  * the first note the user opens is not also the first time that code and the
  * editor run: on a phone that first time cost about three times as much and
- * dropped frames as the note came in. `modal` is the app's note modal element,
+ * dropped frames as the note came in. The font faces of the symbols a note
+ * shows are loaded at the same time. `modal` is the app's note modal element,
  * rendered here with a real note's content in place of the closed state.
  * Stops for good as soon as a note opens.
  */
@@ -31,6 +36,13 @@ export default function NoteWarmup({ modal, notes, active }) {
   const [refs] = useState(() => Object.fromEntries(REF_PROPS.map((name) => [name, React.createRef()])));
 
   const done = step >= STEPS.length;
+  useEffect(() => {
+    if (!active || !document.fonts) return;
+    const family = getComputedStyle(document.body).fontFamily;
+    for (const weight of [400, 700]) {
+      document.fonts.load(`${weight} 16px ${family}`, NOTE_SYMBOLS).catch(() => { /* fallback font: nothing to load */ });
+    }
+  }, [active]);
   useEffect(() => {
     if (!active || done) return undefined;
     const timer = setTimeout(() => setStep((s) => s + 1), STEP_MS);

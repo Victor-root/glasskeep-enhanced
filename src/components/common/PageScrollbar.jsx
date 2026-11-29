@@ -4,6 +4,9 @@ import { TOUCH_QUERY } from "../../hooks/useTouchScrollbars.js";
 // Android's own scrollbar timing: shown while scrolling, fades this long after.
 const HIDE_DELAY_MS = 300;
 const MIN_THUMB_PX = 32;
+// Browsers that run an animation along a scroll move the thumb themselves
+// (globalCSS, .gk-page-scrollbar), on the compositor.
+const SCROLL_DRIVEN = typeof CSS !== "undefined" && !!CSS.supports?.("animation-timeline: scroll()");
 
 /**
  * Touch screens: the page's scrollbar, drawn by the page so it runs under the
@@ -31,7 +34,11 @@ export default function PageScrollbar() {
 
     let frame = 0;
     let hideTimer = 0;
+    let active = false;
     let length = 0;
+    let travel = 0;
+    // The thumb's length and how far it travels, and its place where the
+    // browser cannot move it along the scroll itself.
     const draw = () => {
       frame = 0;
       const view = window.innerHeight;
@@ -43,14 +50,25 @@ export default function PageScrollbar() {
         length = next;
         thumb.style.height = `${next}px`;
       }
-      const top = (window.scrollY / (total - view)) * (span - next);
-      thumb.style.transform = `translateY(${top}px)`;
+      if (span - next !== travel) {
+        travel = span - next;
+        thumb.style.setProperty("--gk-thumb-travel", `${travel}px`);
+      }
+      if (!SCROLL_DRIVEN) thumb.style.transform = `translateY(${(window.scrollY / (total - view)) * travel}px)`;
     };
+    // Measured once per scroll where the stylesheet moves the thumb: nothing
+    // then changes on the page from one scrolled frame to the next.
     const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(draw);
-      thumb.setAttribute("data-active", "");
+      if ((!active || !SCROLL_DRIVEN) && !frame) frame = requestAnimationFrame(draw);
+      if (!active) {
+        active = true;
+        thumb.setAttribute("data-active", "");
+      }
       clearTimeout(hideTimer);
-      hideTimer = setTimeout(() => thumb.removeAttribute("data-active"), HIDE_DELAY_MS);
+      hideTimer = setTimeout(() => {
+        active = false;
+        thumb.removeAttribute("data-active");
+      }, HIDE_DELAY_MS);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {

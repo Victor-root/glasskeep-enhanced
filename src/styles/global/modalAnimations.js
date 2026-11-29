@@ -63,6 +63,15 @@ export const modalAnimationsCSS = `
    its declared no-transform state, which is visually identical. */
 .note-modal-anim         { animation: noteModalIn  200ms ease-out; }
 .note-modal-anim.closing { animation: noteModalOut 180ms ease-in  both; }
+/* Full screen (phones, the Android app): the note slides through the
+   translate property, kept on its own layer while open. Sliding through
+   transform, the end of the entrance repainted the whole note at once (a
+   dropped or blank frame on a phone). The card is the size of the screen,
+   so it holding position: fixed menus changes nothing for them. */
+@keyframes noteModalInFull  { from { opacity: 0; translate: 0 14px; } to { opacity: 1; translate: 0 0; } }
+@keyframes noteModalOutFull { from { opacity: 1; translate: 0 0; } to { opacity: 0; translate: 0 14px; } }
+.note-modal-anim--full         { will-change: opacity, translate; animation-name: noteModalInFull; }
+.note-modal-anim--full.closing { animation-name: noteModalOutFull; }
 .note-scrim-anim         { animation: scrimFadeIn  200ms ease-out both; }
 .note-scrim-anim.closing { animation: scrimFadeOut 180ms ease-in  both; }
 /* Held at their first keyframe until the note's first frame is out (NoteModal). */
