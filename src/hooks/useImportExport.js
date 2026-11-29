@@ -1,6 +1,8 @@
 import { api } from "../utils/api.js";
 import { uid } from "../utils/ids.js";
-import { sanitizeFilename, downloadText, saveBlobViaLink } from "../utils/files.js";
+import { sanitizeFilename, downloadText, triggerBlobDownload } from "../utils/files.js";
+import { getAllNotes } from "../sync/localDb.js";
+import { getContentImages } from "../utils/noteIcon.js";
 import { t } from "../i18n";
 import { localizeServerError } from "../utils/serverErrors.js";
 import {
@@ -95,29 +97,69 @@ async function sendArchivedFile(archive, entries, file) {
  * Hook encapsulating import/export actions and secret key download.
  * Purely mechanical extraction from App — same flows, same behavior.
  */
-export default function useImportExport(token, { currentUser, loadNotes, showToast, dismissNotification }) {
-  const triggerJSONDownload = (filename, jsonText) => {
-    const blob = new Blob([jsonText], {
+export default function useImportExport(token, { currentUser, sessionId, loadNotes, showToast, dismissNotification }) {
+  const triggerJSONDownload = (filename, payload) => {
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: "application/json;charset=utf-8",
     });
-    saveBlobViaLink(filename, blob);
+    return triggerBlobDownload(filename, blob);
+  };
+
+  // The server out of reach: the notes kept on this device, in the server's
+  // own export format (its JSON file, which the import reads back). Only
+  // what the server would export (the user's own notes, neither archived
+  // nor in the trash), without the attached files, which stay on the server.
+  const exportFromDevice = async (base) => {
+    const userId = currentUser?.id;
+    const notes = (await getAllNotes(userId, sessionId, "active"))
+      .filter((n) => n.user_id == null || String(n.user_id) === String(userId));
+    if (!notes.length) throw new Error(t("exportFailed"));
+    await triggerJSONDownload(`${base}.json`, {
+      app: "glass-keep",
+      version: 1,
+      user: currentUser?.email,
+      exportedAt: new Date().toISOString(),
+      notes: notes.map((n) => ({
+        id: n.id,
+        type: n.type,
+        title: n.title,
+        content: n.content,
+        items: Array.isArray(n.items) ? n.items : [],
+        tags: Array.isArray(n.tags) ? n.tags : [],
+        images: getContentImages(n.images),
+        icon: n.icon ?? null,
+        color: n.color,
+        pinned: !!n.pinned,
+        position: n.position,
+        timestamp: n.timestamp,
+      })),
+    });
+    alert(t("exportFromDeviceDone", { count: notes.length }));
   };
 
   // With the attachments, the server builds a ZIP archive that the browser
   // or the app's download manager saves straight to the disk.
   const exportAll = async ({ withAttachments = true } = {}) => {
+    const ts = new Date().toISOString().replace(/[:.]/g, "-");
+    const base = sanitizeFilename(`glass-keep-notes-${currentUser?.email || "user"}-${ts}`);
     try {
-      const ts = new Date().toISOString().replace(/[:.]/g, "-");
-      const base = sanitizeFilename(`glass-keep-notes-${currentUser?.email || "user"}-${ts}`);
       if (withAttachments) {
         const { url } = await api("/notes/export/link", { method: "POST", token });
         saveFromLink(new URL(url, window.location.origin).href, `${base}.zip`, "application/zip");
         return;
       }
       const payload = await api("/notes/export", { token });
-      triggerJSONDownload(`${base}.json`, JSON.stringify(payload, null, 2));
+      await triggerJSONDownload(`${base}.json`, payload);
     } catch (e) {
-      alert(localizeServerError(e.message, "exportFailed"));
+      if (!e?.isNetworkError) {
+        alert(localizeServerError(e.message, "exportFailed"));
+        return;
+      }
+      try {
+        await exportFromDevice(base);
+      } catch {
+        alert(t("exportFailed"));
+      }
     }
   };
 
