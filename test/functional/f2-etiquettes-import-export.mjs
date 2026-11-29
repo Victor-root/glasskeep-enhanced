@@ -333,6 +333,70 @@ try {
   );
 
   // ─────────────────────────────────────────────────────────────────
+  // 4 bis. Des notes au contenu identique (ici vides), l'une épinglée,
+  //   l'autre non: chacune du fichier retrouve la sienne, et réimporter
+  //   son export ne change ni l'épingle ni le rang d'aucune.
+  // ─────────────────────────────────────────────────────────────────
+  const jum = await compte("jumelles");
+  for (const [id, pinned] of [["jum-1", true], ["jum-2", false], ["jum-3", true]]) {
+    const ts = nextIso();
+    await inst.call("POST", "/api/notes", {
+      token: jum.token,
+      body: { id, title: "", content: "", pinned, timestamp: ts, client_updated_at: ts },
+    });
+  }
+  const expJum = await inst.call("GET", "/api/notes/export", { token: jum.token });
+  const etatJum = (l) => (l || []).map((nt) => `${nt.id}|${nt.pinned}|${nt.position}`).sort();
+  const avantJum = await inst.call("GET", "/api/notes/export", { token: jum.token });
+  const impJum1 = await inst.call("POST", "/api/notes/import", { token: jum.token, body: expJum.json });
+  const impJum2 = await inst.call("POST", "/api/notes/import", { token: jum.token, body: expJum.json });
+  const apresJum = await inst.call("GET", "/api/notes/export", { token: jum.token });
+  t.check(
+    "réimporter des notes jumelles ne les touche pas: toutes sont sautées, deux fois de suite",
+    same(impJum1.json, { ok: true, imported: 0, updated: 0, skipped: 3, rejected: 0 })
+      && same(impJum2.json, impJum1.json),
+    `1er=${cut(impJum1.text)} 2e=${cut(impJum2.text)}`,
+  );
+  t.check(
+    "chaque note jumelle garde son épingle et son rang",
+    same(etatJum(avantJum.json?.notes), etatJum(apresJum.json?.notes)),
+    `avant=${show(etatJum(avantJum.json?.notes))} après=${show(etatJum(apresJum.json?.notes))}`,
+  );
+
+  // ─────────────────────────────────────────────────────────────────
+  // 4 ter. Une note de l'ancien format, que l'application convertit avant
+  //   de l'envoyer, est reconnue par son texte d'origine (sourceContent).
+  // ─────────────────────────────────────────────────────────────────
+  const anc = await compte("ancienformat");
+  const tsAnc = nextIso();
+  await inst.call("POST", "/api/notes", {
+    token: anc.token,
+    body: { id: "anc-1", title: "Ancienne", content: "**gras** à l'ancienne", timestamp: tsAnc, client_updated_at: tsAnc },
+  });
+  const converti = JSON.stringify({ v: 1, format: "tiptap", doc: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "gras", marks: [{ type: "bold" }] }, { type: "text", text: " à l'ancienne" }] }] } });
+  const impAnc = await inst.call("POST", "/api/notes/import", {
+    token: anc.token,
+    body: { notes: [{ id: "anc-1", type: "text", title: "Ancienne", content: converti, sourceContent: "**gras** à l'ancienne" }] },
+  });
+  const listeAnc = await inst.call("GET", "/api/notes", { token: anc.token });
+  t.check(
+    "une note convertie par l'application à l'import n'est pas recréée en double",
+    same(impAnc.json, { ok: true, imported: 0, updated: 0, skipped: 1, rejected: 0 }) && listeAnc.json?.length === 1,
+    `import=${cut(impAnc.text)}, notes=${listeAnc.json?.length}`,
+  );
+  const impAncNeuve = await inst.call("POST", "/api/notes/import", {
+    token: anc.token,
+    body: { notes: [{ type: "text", title: "Autre", content: converti, sourceContent: "**gras** à l'ancienne" }] },
+  });
+  const listeAncBis = await inst.call("GET", "/api/notes", { token: anc.token });
+  const autre = (listeAncBis.json || []).find((nt) => nt.title === "Autre");
+  t.check(
+    "une note nouvelle venue de l'ancien format est créée avec son texte converti",
+    impAncNeuve.json?.imported === 1 && autre?.content === converti,
+    `import=${cut(impAncNeuve.text)}, contenu=${cut(autre?.content)}`,
+  );
+
+  // ─────────────────────────────────────────────────────────────────
   // 5. Un lot mélangé: doublon déjà présent, doublon interne au lot,
   //    note neuve. Le total annoncé doit couvrir tout le lot.
   // ─────────────────────────────────────────────────────────────────

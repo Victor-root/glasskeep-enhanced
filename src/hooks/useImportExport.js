@@ -208,9 +208,12 @@ export default function useImportExport(token, { currentUser, sessionId, loadNot
       // Upgrade text-note content to the rich-JSON envelope so older JSON
       // exports (which store Markdown strings) come in as first-class rich
       // notes — no legacy branch needed for imported data.
+      // The text as the file has it goes along (sourceContent): the server
+      // recognises by it a note already there, never converted.
       const upgraded = notesArr.map((n) => {
         if (!n || n.type !== "text") return n;
-        return { ...n, content: ensureRichContent(n.content) };
+        const content = ensureRichContent(n.content);
+        return content === n.content ? n : { ...n, content, sourceContent: n.content ?? "" };
       });
       // A plain JSON file names files it does not carry.
       const notesToSend = archive ? upgraded : upgraded.map((n) => {

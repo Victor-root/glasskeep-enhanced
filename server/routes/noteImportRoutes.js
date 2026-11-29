@@ -114,24 +114,43 @@ function attachNoteImportRoutes(app, deps) {
       if (type === "checklist") return `cl|${title}|${normItems(r.items_json)}|${imgs}`;
       return `${type}|${title}|${r.content || ""}|${imgs}`;
     };
+    // The client brings old text notes to the rich format before sending
+    // them, and keeps their text as the file had it in sourceContent: the
+    // note already here, never converted, is recognised by that one.
+    // Compared with the converted text, every such note came in again as a
+    // duplicate at each restore of the same backup.
     const fingerprintFromIncoming = (n) => {
       const title = String(n.title || "").trim();
       const type = n.type === "checklist" ? "checklist"
                 : n.type === "draw" ? "draw" : "text";
       const imgs = normImagesHash(n.images);
       if (type === "checklist") return `cl|${title}|${normItems(n.items)}|${imgs}`;
-      return `${type}|${title}|${String(n.content || "")}|${imgs}`;
+      const content = typeof n.sourceContent === "string" ? n.sourceContent : n.content;
+      return `${type}|${title}|${String(content || "")}|${imgs}`;
     };
-    // On retient la note existante derrière chaque empreinte, et pas
+    // On retient les notes existantes derrière chaque empreinte, et pas
     // seulement l'empreinte: une sauvegarde restaurée doit pouvoir rendre à
     // une note ce qu'elle avait perdu, ce qu'un simple « déjà vue » ne
-    // permet pas.
-    const noteParEmpreinte = new Map();
+    // permet pas. Plusieurs notes au contenu identique (des notes vides,
+    // par exemple) partagent une empreinte: chacune du fichier retrouve la
+    // sienne, celle de même identifiant d'abord, une seule fois. Toutes
+    // tombaient sur la première, qui prenait tour à tour l'épingle et le
+    // rang de chacune, et chaque réimport la changeait encore.
+    const notesParEmpreinte = new Map();
     for (const r of userRows) {
       const fp = fingerprintFromRow(r);
-      if (!noteParEmpreinte.has(fp)) noteParEmpreinte.set(fp, r);
+      const meme = notesParEmpreinte.get(fp);
+      if (meme) meme.push(r);
+      else notesParEmpreinte.set(fp, [r]);
     }
-    const seenFingerprints = new Set(noteParEmpreinte.keys());
+    const seenFingerprints = new Set(notesParEmpreinte.keys());
+    const notesRetrouvees = new Set();
+    const noteRetrouvee = (fp, n) => {
+      const libres = (notesParEmpreinte.get(fp) || []).filter((r) => !notesRetrouvees.has(r.id));
+      const row = libres.find((r) => r.id === String(n.id)) || libres[0];
+      if (row) notesRetrouvees.add(row.id);
+      return row;
+    };
 
     const aLeChamp = (n, cle) => Object.prototype.hasOwnProperty.call(n, cle);
 
@@ -230,7 +249,7 @@ function attachNoteImportRoutes(app, deps) {
             // Une note archivée ou à la corbeille n'est pas touchée: on ne
             // ressuscite pas discrètement ce que l'utilisateur a rangé ou
             // jeté, on se contente de ne pas le dupliquer.
-            const dejaLa = noteParEmpreinte.get(fp);
+            const dejaLa = noteRetrouvee(fp, n);
             const active = dejaLa && !dejaLa.archived && !dejaLa.trashed;
             if (active && restaurerAttributs(dejaLa, n)) {
               updated++;
@@ -239,7 +258,9 @@ function attachNoteImportRoutes(app, deps) {
             }
             // Twins in the same file make one note: none of their files is
             // lost for it.
-            const target = active ? dejaLa.id : createdByFingerprint.get(fp);
+            const pourFichiers = dejaLa || notesParEmpreinte.get(fp)?.[0];
+            const target = pourFichiers && !pourFichiers.archived && !pourFichiers.trashed
+              ? pourFichiers.id : createdByFingerprint.get(fp);
             if (target) planFiles(target, n);
             continue;
           }
