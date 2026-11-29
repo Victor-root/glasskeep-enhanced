@@ -25,6 +25,17 @@ export const shellCSS = `
   -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
 }
+/* Emoji and rare characters of the notes drawn once at start (NoteWarmup),
+   out of sight. */
+.gk-glyph-warm {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100%;
+  font-size: 16px;
+  opacity: 0.01;
+  pointer-events: none;
+}
 @media (pointer: fine) {
   /* Desktop already warms the blur via the header glass; don't add a layer. */
   .gk-backdrop-warm { display: none; }

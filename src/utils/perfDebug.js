@@ -8,6 +8,9 @@ const CAPTURE_MS = 1500;
 // before it starts (the tap that started it).
 const KEEP_MS = CAPTURE_MS + 1000;
 let described = false;
+// The events worth a line: what the user did, not the pointer's comings and
+// goings that come with each tap.
+const REPORTED_EVENTS = new Set(["pointerdown", "pointerup", "click", "keydown", "input"]);
 let recent = null;
 
 // One set of observers for the whole session, started with the first capture:
@@ -73,6 +76,7 @@ export function perfCapture(label) {
     for (const e of recent) {
       if (e.startTime < origin - 1000) continue;
       if (e.entryType === "event") {
+        if (!REPORTED_EVENTS.has(e.name)) continue;
         send(bridge, `${label}: ${e.name} at +${round(e.startTime - origin)}ms, waited ${round(e.processingStart - e.startTime)}ms,` +
           ` handled in ${round(e.processingEnd - e.processingStart)}ms, shown after ${round(e.duration)}ms`);
       } else {
@@ -86,7 +90,10 @@ export function perfCapture(label) {
     gaps.push(now - last);
     last = now;
     if (now - origin < CAPTURE_MS) requestAnimationFrame(tick);
-    else report();
+    // Sent once the page is idle: dozens of calls to the app in one frame
+    // stalled whatever the user did next.
+    else if (window.requestIdleCallback) requestIdleCallback(report, { timeout: 2000 });
+    else setTimeout(report, 0);
   };
   requestAnimationFrame(tick);
 }

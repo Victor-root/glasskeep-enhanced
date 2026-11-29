@@ -70,7 +70,10 @@ export const modalAnimationsCSS = `
    transform, the end of the entrance repainted the whole note at once (a
    dropped or blank frame on a phone). The card is the size of the screen,
    so it holding position: fixed menus changes nothing for them. */
-@keyframes noteModalInFull  { from { opacity: 0; translate: 0 14px; } to { opacity: 1; translate: 0 0; } }
+/* It starts barely above transparent rather than at 0: a fully transparent
+   note is not drawn, so it was drawn once its entrance had started, which
+   stuttered; held on this first keyframe, it is drawn before (NoteModal). */
+@keyframes noteModalInFull  { from { opacity: 0.01; translate: 0 14px; } to { opacity: 1; translate: 0 0; } }
 @keyframes noteModalOutFull { from { opacity: 1; translate: 0 0; } to { opacity: 0; translate: 0 14px; } }
 .note-modal-anim--full         { will-change: opacity, translate; animation-name: noteModalInFull; }
 .note-modal-anim--full.closing { animation-name: noteModalOutFull; }

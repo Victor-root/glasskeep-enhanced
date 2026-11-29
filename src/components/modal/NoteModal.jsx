@@ -3,6 +3,11 @@ import { t } from "../../i18n";
 import ModalHeader from "./ModalHeader.jsx";
 import ModalFooter from "./ModalFooter.jsx";
 import { noteModalFillsScreen } from "./noteModalLayout.js";
+
+// The note's entrance is held until two frames in a row come on time (a 60 Hz
+// frame and some slack), at most this long.
+const ENTRANCE_ON_TIME_MS = 24;
+const ENTRANCE_HOLD_MAX_MS = 400;
 import Sheet from "../common/Sheet.jsx";
 import NoteAiChatPanel from "../notes/NoteAiChatPanel.jsx";
 import ModalImagesGrid from "./ModalImagesGrid.jsx";
@@ -460,10 +465,12 @@ export default function NoteModal({
     };
   }, [pageLocked]);
 
-  // Its entrance waits for its first frame: laying the note out and painting
-  // it the first time takes long (most of all on a cold start), and an
-  // animation started with it had mostly played before anything showed, the
-  // page dimming at once and the note popping in.
+  // Its entrance waits until the note is drawn: laying it out and painting
+  // it the first time takes long (most of all on a cold start, or with fonts
+  // and emoji drawn for the first time), and an animation started with it
+  // stuttered through that drawing. The note is drawn while held (nearly
+  // transparent, see modalAnimations.js), and the hold ends once frames
+  // come on time again, or after ENTRANCE_HOLD_MAX_MS.
   const scrimRef = React.useRef(null);
   // Debug builds of the Android app: logs how smoothly the note opens and
   // switches between reading and editing.
@@ -474,9 +481,20 @@ export default function NoteModal({
     const scrim = scrimRef.current;
     if (!open || !scrim) return undefined;
     scrim.setAttribute("data-entrance-waiting", "");
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => scrim.removeAttribute("data-entrance-waiting"));
-    });
+    let frames = 0;
+    let last = 0;
+    let started = 0;
+    let onTime = 0;
+    const wait = (now) => {
+      frames += 1;
+      if (!started) started = now;
+      // The drawing only starts a frame or two after the note is laid out.
+      onTime = frames > 2 && now - last < ENTRANCE_ON_TIME_MS ? onTime + 1 : 0;
+      last = now;
+      if (onTime >= 2 || now - started > ENTRANCE_HOLD_MAX_MS) scrim.removeAttribute("data-entrance-waiting");
+      else frame = requestAnimationFrame(wait);
+    };
+    let frame = requestAnimationFrame(wait);
     return () => cancelAnimationFrame(frame);
   }, [open]);
 
