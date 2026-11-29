@@ -15,7 +15,6 @@ Headline features: **file attachments** on notes, with a **ZIP backup** that car
 - 🔒 **Self-signed certificates in the Android app** (1.6.0): a server whose certificate Android does not recognise, a self-signed one typically, now shows its fingerprint at connection; once trusted, the app, its reminders, attachments and downloads use that exact certificate for that server. If the server's certificate changes, the app goes back to the connection screen to show the new one.
 - 📺 **QR code sign-in on TV**: as on desktop, the TV sign-in shows a QR code that a signed-in phone scans, so no password has to be typed with a remote.
 - ⌨️ **An open note follows the phone keyboard** (Android app and installed web app): the note slides up and down with the keyboard, as in Google Keep, and the home screen no longer shows behind it when the keyboard closes.
-
 - 💾 **Export without the server**: when the server cannot be reached, *Export all notes* saves the notes kept on the device instead of failing, in the same JSON format as the server's export (which the import reads back). The attached files are left out, as they stay on the server, and a message says so.
 
 ### 🔄 Changed
