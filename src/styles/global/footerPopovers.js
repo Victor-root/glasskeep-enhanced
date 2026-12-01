@@ -193,19 +193,37 @@ html.dark .gk-swatch--on .gk-swatch-dot {
   opacity: 1;
 }
 
-/* A panel with several views (the attach menu and its logo library): its
-   size follows the view shown, which slides in from the side it comes from
-   (not when the panel opens: it only fades in, like the other menus).
-   The view keeps the width it is laid out at, the panel clipping it. */
+/* A panel with several views (the attach menu and its logo library), all of
+   the menu's size: the view shown slides in from the side it comes from (not
+   when the panel opens: it only fades in, like the other menus). The library
+   scrolls within that size. */
 .gk-soft-pop--views {
   box-sizing: content-box;
   padding: 0;
   overflow: hidden;
-  transition: width 240ms cubic-bezier(0.2, 0.8, 0.2, 1), height 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .gk-pop-view {
   box-sizing: border-box;
   padding: 12px;
+}
+.gk-pop-view--logos {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-bottom: 0;
+}
+/* Room for the delete badges, which stick out of their tiles, and for the
+   last row's shadow above the panel's edge. */
+.gk-pop-view-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 -12px;
+  padding: 6px 18px 12px;
+  scrollbar-width: thin;
+}
+.gk-pop-view--logos .gk-logo-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 .gk-pop-view--forward { animation: gkViewForward 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 .gk-pop-view--back { animation: gkViewBack 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
@@ -216,15 +234,15 @@ html.dark .gk-swatch--on .gk-swatch-dot {
   from { opacity: 0; transform: translateX(-28px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gk-soft-pop--views { transition: none; }
   .gk-pop-view--forward,
   .gk-pop-view--back { animation: none; }
 }
 .gk-pop-view-head {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 4px;
-  margin: -4px 0 10px -4px;
+  margin: -4px 0 4px -4px;
   font-size: 13px;
   font-weight: 600;
 }

@@ -6,9 +6,6 @@ import { LogoIcon } from "../../icons/index.jsx";
 import TI from "../../icons/editor/index.jsx";
 import { LogoGrid } from "./LogoPickerPopover.jsx";
 
-// Width of the logo view, padding included.
-const LOGO_VIEW_W = 280;
-
 /**
  * Sub-menu opened when the user clicks the "Image" action in the modal
  * footer. Offers two clearly separated choices:
@@ -110,17 +107,20 @@ export default function AddImageMenu({
   );
 }
 
-/* The popover's two views: the menu and the logo library. The panel follows
-   the size of the view it shows, the view sliding in from the side it comes
-   from. Mounted only while the popover is open, so it reopens on the menu. */
+/* The popover's two views: the menu and the logo library. The panel keeps the
+   menu's size in both, the library scrolling within it, and the view slides
+   in from the side it comes from. Mounted only while the popover is open, so
+   it reopens on the menu. */
 function AttachPanel({ items, runItem, tint, logos, selectedLogo, onPickLogo, onUploadLogo, onDeleteLogo }) {
   const [view, setView] = useState("menu");
   // How the view shown came in: none when the panel opens, "forward" or
   // "back" once the user moved from one view to the other.
   const [slide, setSlide] = useState(null);
+  // The menu's height, which the library view takes as well.
   const [height, setHeight] = useState(null);
   const viewRef = useRef(null);
   useLayoutEffect(() => {
+    if (view !== "menu") return undefined;
     const el = viewRef.current;
     const observer = new ResizeObserver(() => setHeight(el.offsetHeight));
     observer.observe(el);
@@ -129,7 +129,7 @@ function AttachPanel({ items, runItem, tint, logos, selectedLogo, onPickLogo, on
 
   const tiles = items.filter((item) => item.shortLabel);
   const rows = items.filter((item) => !item.shortLabel);
-  const width = view === "logos" ? LOGO_VIEW_W : tiles.length * 96 + 16;
+  const width = tiles.length * 96 + 16;
   const open = (next, direction) => { setSlide(direction); setView(next); };
   const pick = (item) => (item.key === "logo" ? open("logos", "forward") : runItem(item));
 
@@ -139,7 +139,12 @@ function AttachPanel({ items, runItem, tint, logos, selectedLogo, onPickLogo, on
       style={{ width, height: height ?? undefined, "--gk-pop-tint": tint }}
       onClick={(e) => e.stopPropagation()}
     >
-      <div ref={viewRef} key={view} className={`gk-pop-view${slide ? ` gk-pop-view--${slide}` : ""}`} style={{ width }}>
+      <div
+        ref={viewRef}
+        key={view}
+        className={`gk-pop-view gk-pop-view--${view}${slide ? ` gk-pop-view--${slide}` : ""}`}
+        style={{ width }}
+      >
         {view === "logos" ? (
           <>
             <div className="gk-pop-view-head">
@@ -148,13 +153,15 @@ function AttachPanel({ items, runItem, tint, logos, selectedLogo, onPickLogo, on
               </button>
               {t("logo")}
             </div>
-            <LogoGrid
-              logos={logos}
-              selectedSrc={selectedLogo}
-              onPick={onPickLogo}
-              onUpload={onUploadLogo}
-              onDelete={onDeleteLogo}
-            />
+            <div className="gk-pop-view-scroll">
+              <LogoGrid
+                logos={logos}
+                selectedSrc={selectedLogo}
+                onPick={onPickLogo}
+                onUpload={onUploadLogo}
+                onDelete={onDeleteLogo}
+              />
+            </div>
           </>
         ) : (
           <>
