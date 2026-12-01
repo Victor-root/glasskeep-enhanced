@@ -12,6 +12,7 @@
     <string name="error_invalid_url">URL must start with http:// or https://</string>
     <string name="error_not_glasskeep">This server is not a GlassKeep instance</string>
     <string name="error_unreachable">Server unreachable</string>
+    <string name="error_saved_server_silent">The server does not answer at this address. Check your connection, or enter the address that works from where you are.</string>
     <string name="connecting">Connecting…</string>
     <string name="dialog_change_server">Change server</string>
     <string name="dialog_change_message">Go back to setup screen?</string>

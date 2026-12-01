@@ -28,6 +28,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.browser.customtabs.CustomTabsIntent
 import com.glasskeep.app.net.CleartextPolicy
+import com.glasskeep.app.net.ServerCheck
+import com.glasskeep.app.net.checkGlassKeepServer
 import com.glasskeep.app.net.TrustedCertificate
 import com.glasskeep.app.reminders.RemindersBridge
 import com.glasskeep.app.ui.ChangeServerDialog
@@ -578,13 +580,7 @@ class WebViewActivity : AppCompatActivity() {
                     }
                     handler.cancel()
                     if (BuildConfig.DEBUG_TOOLS) NetDebug.log("certificate refused (${error.primaryError}) on ${error.url}")
-                    if (Uri.parse(error.url).host.equals(Uri.parse(appUrl).host, ignoreCase = true) && !isFinishing) {
-                        startActivity(
-                            Intent(this@WebViewActivity, MainActivity::class.java)
-                                .putExtra(MainActivity.EXTRA_CHECK_SERVER, true)
-                        )
-                        finish()
-                    }
+                    if (isAppHost(Uri.parse(error.url))) backToSetup(serverSilent = false)
                 }
 
                 override fun onReceivedError(
@@ -594,6 +590,10 @@ class WebViewActivity : AppCompatActivity() {
                 ) {
                     super.onReceivedError(view, request, error)
                     if (BuildConfig.DEBUG_TOOLS) NetDebug.log("load error ${error.errorCode} ${error.description} on ${request.method} ${request.url.path} (main frame: ${request.isForMainFrame})")
+                    // The app's page itself could not be loaded, with no
+                    // offline copy to stand in: the setup screen says so
+                    // instead of the WebView's bare error page.
+                    if (request.isForMainFrame && isAppHost(request.url)) backToSetup(serverSilent = true)
                 }
 
                 override fun onReceivedHttpError(
@@ -672,6 +672,7 @@ class WebViewActivity : AppCompatActivity() {
 
             loadUrl(ssoReturnUrl(intent) ?: url)
         }
+        handler.postDelayed(silentServerWatch, SILENT_SERVER_WAIT_MS)
 
         // Handle gesture back navigation (swipe back)
         onBackPressedDispatcher.addCallback(this, backCallback)
@@ -687,6 +688,34 @@ class WebViewActivity : AppCompatActivity() {
         systemBars.paint()
         injectSafeAreaInsets()
         if (backdropSettled) settleBackdrop()
+    }
+
+    private fun isAppHost(uri: Uri): Boolean = uri.host.equals(Uri.parse(appUrl).host, ignoreCase = true)
+
+    /** Back to the setup screen on the stored address: for its certificate
+     *  to be examined there, or, [serverSilent], because it did not answer. */
+    private fun backToSetup(serverSilent: Boolean) {
+        if (isFinishing) return
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_CHECK_SERVER, true)
+                .putExtra(MainActivity.EXTRA_SERVER_SILENT, serverSilent)
+        )
+        finish()
+    }
+
+    /** Still nothing on screen a while after start: the server is asked
+     *  directly whether it answers. An address nothing answers at (a home
+     *  server's local one, away from home) only fails the page after more
+     *  than a minute on a blank screen. */
+    private val silentServerWatch = Runnable {
+        if (backdropSettled || isFinishing) return@Runnable
+        val base = Uri.parse(appUrl).buildUpon().clearQuery().fragment(null).build().toString().trimEnd('/')
+        Thread {
+            val silent = checkGlassKeepServer(applicationContext, base) == ServerCheck.Unreachable
+            if (BuildConfig.DEBUG_TOOLS) NetDebug.log("no page after ${SILENT_SERVER_WAIT_MS} ms, server answers: ${!silent}")
+            if (silent) runOnUiThread { if (!backdropSettled) backToSetup(serverSilent = true) }
+        }.start()
     }
 
     /** Once the page shows, the WebView and the window behind it go back to
@@ -863,6 +892,7 @@ class WebViewActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(silentServerWatch)
         netDebug?.stop()
         perfDebug?.stop()
         if (this::systemBars.isInitialized) systemBars.release()
@@ -901,5 +931,9 @@ class WebViewActivity : AppCompatActivity() {
         // Single sign-on outcome as a query string, from SsoReturnActivity.
         const val EXTRA_SSO_OUTCOME = "ssoOutcome"
         private const val SSO_CALLBACK_PATH = "/api/auth/oidc/callback"
+
+        // Long enough for a slow connection to show the page, or the
+        // offline copy to show at once.
+        private const val SILENT_SERVER_WAIT_MS = 6000L
     }
 }

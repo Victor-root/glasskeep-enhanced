@@ -102,6 +102,7 @@ class MainActivity : ComponentActivity() {
                     OnboardingPager(
                         startAtSetup = welcomeDone,
                         initialUrl = storedUrl.orEmpty(),
+                        serverSilent = intent.getBooleanExtra(EXTRA_SERVER_SILENT, false),
                         onWelcomeCompleted = {
                             prefs.edit().putBoolean(KEY_WELCOME_DONE, true).apply()
                         },
@@ -163,6 +164,10 @@ class MainActivity : ComponentActivity() {
         // Shows the setup screen on the stored address instead of opening
         // it, for the server's certificate to be examined there.
         const val EXTRA_CHECK_SERVER = "checkServer"
+
+        // With EXTRA_CHECK_SERVER: the stored server did not answer, which
+        // the setup screen says.
+        const val EXTRA_SERVER_SILENT = "serverSilent"
 
         // Action strings must match res/xml/shortcuts.xml. Each maps
         // to the (queryParamKey, queryParamValue) pair MainActivity

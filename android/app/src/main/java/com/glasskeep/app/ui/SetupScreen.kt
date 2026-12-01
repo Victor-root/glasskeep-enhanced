@@ -56,14 +56,17 @@ import java.security.cert.X509Certificate
 private val CleartextNoticeColor = Color(0xFFd97706)
 
 @Composable
-fun SetupScreen(initialUrl: String = "", onConnect: (String) -> Unit) {
+fun SetupScreen(initialUrl: String = "", serverSilent: Boolean = false, onConnect: (String) -> Unit) {
     val dark = isSystemInDarkTheme()
     val isTv = isTelevision()
     // Pre-filled when the app sent the user back here because the stored
     // address needs a second look: pressing Connect is then enough, and
     // an address that turns out to be refused shows exactly why.
     var url by remember { mutableStateOf(initialUrl) }
-    var error by remember { mutableStateOf<String?>(null) }
+    // Sent back here because the stored server did not answer: said
+    // straight away, the address left to try again or to change.
+    val errorSavedSilent = stringResource(R.string.error_saved_server_silent)
+    var error by remember { mutableStateOf(if (serverSilent) errorSavedSilent else null) }
     var loading by remember { mutableStateOf(false) }
     // The certificate of the address just tried, shown for the user to
     // trust when Android does not.

@@ -62,6 +62,7 @@ import kotlinx.coroutines.launch
 fun OnboardingPager(
     startAtSetup: Boolean,
     initialUrl: String = "",
+    serverSilent: Boolean = false,
     onWelcomeCompleted: () -> Unit,
     onConnect: (String) -> Unit,
 ) {
@@ -95,13 +96,13 @@ fun OnboardingPager(
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (tv) {
-            OnboardingPage(tvPage, initialUrl, onWelcomeCompleted, goTo, onConnect)
+            OnboardingPage(tvPage, initialUrl, serverSilent, onWelcomeCompleted, goTo, onConnect)
         } else {
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
-                OnboardingPage(page, initialUrl, onWelcomeCompleted, goTo, onConnect)
+                OnboardingPage(page, initialUrl, serverSilent, onWelcomeCompleted, goTo, onConnect)
             }
         }
 
@@ -137,6 +138,7 @@ fun OnboardingPager(
 private fun OnboardingPage(
     page: Int,
     initialUrl: String,
+    serverSilent: Boolean,
     onWelcomeCompleted: () -> Unit,
     goTo: (Int) -> Unit,
     onConnect: (String) -> Unit,
@@ -149,7 +151,7 @@ private fun OnboardingPage(
             onWelcomeCompleted()
             goTo(1)
         })
-        1 -> SetupScreen(initialUrl = initialUrl, onConnect = onConnect)
+        1 -> SetupScreen(initialUrl = initialUrl, serverSilent = serverSilent, onConnect = onConnect)
     }
 }
 
