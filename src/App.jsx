@@ -85,7 +85,7 @@ import { noteModalFillsScreen } from "./components/modal/noteModalLayout.js";
 
 /** ---------- App ---------- */
 export default function App() {
-  const { route, navigate } = useHashRoute();
+  const { route, navigate, leaveStep } = useHashRoute();
 
   const session = useSession({ navigate });
   const {
@@ -1017,7 +1017,7 @@ export default function App() {
           dark={dark}
           onToggleDark={toggleDark}
           onRegister={register}
-          goLogin={() => navigate("#/login")}
+          goLogin={() => leaveStep("#/login")}
           floatingCardsEnabled={true}
           loginSlogan={loginSlogan}
         />
@@ -1029,7 +1029,7 @@ export default function App() {
           dark={dark}
           onToggleDark={toggleDark}
           onLoginWithKey={signInWithSecret}
-          goLogin={() => navigate("#/login")}
+          goLogin={() => leaveStep("#/login")}
           floatingCardsEnabled={true}
           loginSlogan={loginSlogan}
         />
@@ -1043,8 +1043,8 @@ export default function App() {
         onLoginById={signInById}
         onPasskeyLogin={completeLogin}
         oidcError={oidcLoginError}
-        goRegister={() => navigate("#/register")}
-        goSecret={() => navigate("#/login-secret")}
+        goRegister={() => navigate("#/register", { step: true })}
+        goSecret={() => navigate("#/login-secret", { step: true })}
         allowRegistration={allowRegistration}
         floatingCardsEnabled={true}
         loginSlogan={loginSlogan}

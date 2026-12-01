@@ -259,8 +259,11 @@ export default function AuthShell({ title, dark, onToggleDark, floatingCardsEnab
           the auth card and the side panel side-by-side on lg+ screens
           (≥1024 px). On narrower viewports the side panel falls back
           to a stacked layout below the auth card so the user can
-          still see it without horizontal scroll. */}
-      <div className="flex-1 w-full flex items-center justify-center py-[clamp(0.75rem,4dvh,2rem)]">
+          still see it without horizontal scroll. The card stays centred
+          in the room left, so its margins only shrink when the room runs
+          out (a large system font) and the footer stays above the
+          navigation bar. */}
+      <div className="flex-1 w-full flex items-center justify-center py-3">
         <div
           className={`relative z-10 w-full mx-auto ${
             sidePanel ? "lg:max-w-4xl" : "max-w-md"

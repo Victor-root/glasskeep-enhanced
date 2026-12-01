@@ -9,6 +9,7 @@ import QrLoginPanel from "./QrLoginPanel.jsx";
 import OidcLoginButton from "./OidcLoginButton.jsx";
 import { fetchOidcStatus, oidcErrorMessage } from "../../auth/oidcClient.js";
 import { AUTH_INPUT_CLASSES, WIDE_SUBMIT_CLASSES } from "../common/fieldClasses.js";
+import useOverlayBackStack from "../../hooks/useOverlayBackStack.js";
 
 export default function LoginView({
   dark,
@@ -79,6 +80,14 @@ export default function LoginView({
 
   // If no visible profiles, show manual login directly
   const hasProfiles = loginProfiles && loginProfiles.length > 0;
+
+  // The back button (Android's above all) closes the QR panel, then leaves
+  // a step opened from the profile picker for the picker.
+  const toProfiles = () => { setMode("profiles"); setErr(""); setPw(""); };
+  useOverlayBackStack([
+    { open: qrOpen, close: () => setQrOpen(false) },
+    { open: hasProfiles && mode !== "profiles", close: toProfiles },
+  ], { lockPage: false });
   // Which step the card shows, for its change from one to the next.
   const step = mode === "password" && selectedProfile ? "password"
     : hasProfiles && mode === "profiles" ? "profiles"
@@ -217,7 +226,7 @@ export default function LoginView({
           {hasProfiles && (
             <button
               className="text-indigo-600 hover:underline"
-              onClick={() => { setMode("profiles"); setErr(""); setPw(""); }}
+              onClick={toProfiles}
             >{t("backToProfiles")}</button>
           )}
           <button
@@ -283,7 +292,7 @@ export default function LoginView({
         {hasProfiles && (
           <button
             className="text-gray-500 dark:text-gray-400 hover:underline"
-            onClick={() => { setMode("profiles"); setErr(""); setPw(""); }}
+            onClick={toProfiles}
           >{t("backToProfiles")}</button>
         )}
       </div>
