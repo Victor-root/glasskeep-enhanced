@@ -20,11 +20,6 @@ export const themedAccentsCSS = `
   color: #fff;
 }
 
-/* Popover container border tint */
-.gk-tag-popover {
-  border-color: color-mix(in srgb, var(--gk-chrome-accent) 22%, transparent);
-}
-
 /* Search input focus ring */
 .gk-tag-search-wrap:focus-within {
   border-color: var(--gk-chrome-accent);

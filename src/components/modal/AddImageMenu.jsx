@@ -11,8 +11,8 @@ import TI from "../../icons/editor/index.jsx";
  *   1. Add an image  → regular content image flow
  *   2. Add a logo    → note icon flow (compact visual identifier)
  *
- * A popover styled like the kebab menu in ModalFooter, or a bottom sheet
- * (`asSheet`, mobile layout) on `sheetBackground`.
+ * A popover of tiles tinted with the note's colour (`sheetBackground`), or
+ * a bottom sheet (`asSheet`, mobile layout) on that background.
  */
 export default function AddImageMenu({
   anchorRef,
@@ -37,6 +37,7 @@ export default function AddImageMenu({
         </svg>
       ),
       label: t("addAnImage"),
+      shortLabel: t("image"),
       run: onAddImage,
     },
     {
@@ -45,6 +46,7 @@ export default function AddImageMenu({
       // Tabler · photo-circle-plus (circular outline)
       icon: <LogoIcon className="w-4 h-4 shrink-0" />,
       label: hasIcon ? t("replaceLogo") : t("addLogo"),
+      shortLabel: t("logo"),
       run: onAddIcon,
     },
     onAddFiles && {
@@ -52,6 +54,7 @@ export default function AddImageMenu({
       color: dark ? "#fbbf24" : "#b45309",
       icon: <TI.Paperclip className="tabler-icon w-4 h-4 shrink-0" />,
       label: t("attachFile"),
+      shortLabel: t("file"),
       run: onAddFiles,
     },
     hasIcon && {
@@ -80,24 +83,33 @@ export default function AddImageMenu({
     );
   }
 
+  const tiles = items.filter((item) => item.shortLabel);
+  const rows = items.filter((item) => !item.shortLabel);
   return (
-    <Popover anchorRef={anchorRef} open={open} onClose={onClose} showArrow>
+    <Popover anchorRef={anchorRef} open={open} onClose={onClose}>
       <div
-        className={`min-w-[220px] border border-[var(--border-light)] rounded-lg shadow-lg overflow-hidden ${dark ? "text-gray-100" : "bg-white text-gray-800"}`}
-        style={{ backgroundColor: dark ? "#222222" : undefined }}
+        className="gk-soft-pop"
+        style={{ width: tiles.length * 96 + 16, "--gk-pop-tint": sheetBackground }}
         onClick={(e) => e.stopPropagation()}
       >
-        {items.map((item) => (
-          <button
-            key={item.key}
-            className={`flex items-center gap-2 w-full text-left px-3 py-2 text-sm ${item.key === "removeLogo" ? "border-t border-[var(--border-light)] " : ""}${dark ? "hover:bg-white/10" : "hover:bg-gray-100"}`}
-            style={{ color: item.color }}
-            onClick={() => runItem(item)}
-          >
-            {item.icon}
-            <span>{item.label}</span>
-          </button>
-        ))}
+        <div className="gk-soft-tiles">
+          {tiles.map((item) => (
+            <button key={item.key} type="button" className="gk-soft-tile gk-soft-tile--lg" aria-label={item.label} onClick={() => runItem(item)}>
+              <span className="gk-soft-blob" style={{ color: item.color }}>{item.icon}</span>
+              {item.shortLabel}
+            </button>
+          ))}
+        </div>
+        {rows.length > 0 && (
+          <div className="gk-soft-rows">
+            {rows.map((item) => (
+              <button key={item.key} type="button" className="gk-soft-row" onClick={() => runItem(item)}>
+                <span className="gk-soft-blob" style={{ color: item.color }}>{item.icon}</span>
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </Popover>
   );

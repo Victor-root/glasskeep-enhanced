@@ -20,6 +20,7 @@ import { aiPanelCSS } from "./global/aiPanel.js";
 import { notificationsCSS } from "./global/notifications.js";
 import { notificationCenterCSS } from "./global/notificationCenter.js";
 import { themedAccentsCSS } from "./global/themedAccents.js";
+import { footerPopoversCSS } from "./global/footerPopovers.js";
 import { headerCSS } from "./global/header.js";
 
 export const globalCSS = [
@@ -42,5 +43,6 @@ export const globalCSS = [
   notificationsCSS,
   notificationCenterCSS,
   themedAccentsCSS,
+  footerPopoversCSS,
   headerCSS,
 ].join("");

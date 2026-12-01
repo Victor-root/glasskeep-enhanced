@@ -500,6 +500,7 @@ loginUnexpectedError: "Impossible de se connecter. Vérifiez votre réseau et r�
   importAlsoUpdated: "{updated} note(s) existante(s) restaurée(s).",
   importRejected: "{rejected} note(s) illisible(s), non importée(s).",
   duplicateNote: "Dupliquer la note",
+  duplicate: "Dupliquer",
   duplicateSuffix: "(copie)",
   noteDuplicated: "Note dupliquée",
   googleKeepImportFailed: "Échec de l’import Google Keep",
@@ -663,6 +664,8 @@ loginUnexpectedError: "Impossible de se connecter. Vérifiez votre réseau et r�
   undoShortcut: "Annuler (Ctrl+Z)",
   redoShortcut: "Rétablir (Ctrl+Y)",
   image: "Image",
+  logo: "Logo",
+  file: "Fichier",
 
   // Password change
   changePassword: "Changer le mot de passe",

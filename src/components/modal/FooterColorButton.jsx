@@ -8,7 +8,7 @@ import { t } from "../../i18n";
 const NOTE_COLORS = COLOR_ORDER.filter((name) => LIGHT_COLORS[name]);
 
 // Note colour button of the modal footer: a popover panel on desktop, a
-// bottom sheet of labelled swatches on phones.
+// bottom sheet on phones, both of named swatches.
 export default function FooterColorButton({
   dark,
   isDesktop,
@@ -40,12 +40,12 @@ export default function FooterColorButton({
           selectedColor={mColor}
           darkMode={dark}
           onSelect={(name) => setMColor(name)}
+          tint={sheetBg}
         />
       ) : (
         <Sheet open={showModalColorPop} onClose={() => setShowModalColorPop(false)} title={t("color")} background={sheetBg}>
           <div className="px-1 pt-1.5 pb-3">
             <ColorSwatchGrid
-              labeled
               colors={NOTE_COLORS}
               selectedColor={mColor}
               darkMode={dark}

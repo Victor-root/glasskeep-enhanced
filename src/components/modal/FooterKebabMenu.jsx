@@ -62,7 +62,9 @@ export default function FooterKebabMenu({
   const kebabRef = useRef(null);
 
   /* Kebab menu entries, shared by the desktop popover and the mobile sheet.
-     Each keeps its own colour so it reads the same in both. */
+     Each keeps its own colour so it reads the same in both. On desktop the
+     `tile` ones lead as tiles (under `shortLabel` when they have one) when
+     there are at least two of them. */
   const isPinned = !!activeNoteObj?.pinned;
   const kebabItems = [
     // Pin lives in the note header on desktop.
@@ -82,6 +84,7 @@ export default function FooterKebabMenu({
         ? <TI.BellRingingFilled className="tabler-icon tabler-icon--filled" style={{ width: 18, height: 18 }} />
         : <TI.Bell className="tabler-icon" style={{ width: 18, height: 18 }} />,
       label: t("reminder"),
+      tile: true,
       run: () => setReminderPopOpen(true),
     },
     isTrashed
@@ -90,6 +93,7 @@ export default function FooterKebabMenu({
         color: dark ? "#fbbf24" : "#a16207",
         icon: <ArchiveIcon />,
         label: t("restoreFromTrash"),
+        tile: true,
         run: () => onRestoreFromTrash(activeId),
       }
       : {
@@ -97,6 +101,7 @@ export default function FooterKebabMenu({
         color: dark ? "#fbbf24" : "#a16207",
         icon: <ArchiveIcon />,
         label: activeNoteObj?.archived ? t("unarchive") : t("archive"),
+        tile: true,
         run: handleArchiveToggle,
       },
     // Text <-> checklist conversion; not for draw notes or in the trash.
@@ -118,6 +123,8 @@ export default function FooterKebabMenu({
         </svg>
       ),
       label: t("duplicateNote"),
+      tile: true,
+      shortLabel: t("duplicate"),
       run: onDuplicateNote,
     },
     // Download; audio notes have their own download menu on the player.
@@ -154,6 +161,9 @@ export default function FooterKebabMenu({
       run: onOpenConfirmDelete,
     },
   ].filter(Boolean);
+  const tileCount = kebabItems.filter((item) => item.tile).length;
+  const kebabTiles = tileCount >= 2 ? kebabItems.filter((item) => item.tile) : [];
+  const kebabRows = tileCount >= 2 ? kebabItems.filter((item) => !item.tile) : kebabItems;
   const runKebabItem = (item) => {
     setModalKebabOpen(false);
     item.run();
@@ -185,24 +195,32 @@ export default function FooterKebabMenu({
           anchorRef={kebabRef}
           open={modalKebabOpen}
           onClose={() => setModalKebabOpen(false)}
-          showArrow
         >
           <div
-            className={`min-w-[180px] border border-[var(--border-light)] rounded-lg shadow-lg ${dark ? "text-gray-100" : "bg-white text-gray-800"}`}
-            style={{ backgroundColor: dark ? "#222222" : undefined }}
+            className="gk-soft-pop"
+            style={{ width: 304, "--gk-pop-tint": sheetBg }}
             onClick={(e) => e.stopPropagation()}
           >
-            {kebabItems.map((item) => (
-              <button
-                key={item.key}
-                className={`flex items-center gap-2 w-full text-left px-3 py-2 text-sm ${dark ? "hover:bg-white/10" : "hover:bg-gray-100"}`}
-                style={{ color: item.color }}
-                onClick={() => runKebabItem(item)}
-              >
-                {item.icon}
-                {item.label}
-              </button>
-            ))}
+            {kebabTiles.length > 0 && (
+              <div className="gk-soft-tiles">
+                {kebabTiles.map((item) => (
+                  <button key={item.key} type="button" className="gk-soft-tile" aria-label={item.label} onClick={() => runKebabItem(item)}>
+                    <span className="gk-soft-blob" style={{ color: item.color }}>{item.icon}</span>
+                    {item.shortLabel || item.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {kebabRows.length > 0 && (
+              <div className="gk-soft-rows">
+                {kebabRows.map((item) => (
+                  <button key={item.key} type="button" className="gk-soft-row" onClick={() => runKebabItem(item)}>
+                    <span className="gk-soft-blob" style={{ color: item.color }}>{item.icon}</span>
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </Popover>
       ) : (
