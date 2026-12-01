@@ -321,12 +321,26 @@ export default function NoteModal({
       try { el.setSelectionRange(len, len); } catch { /* selection unsupported: focus alone is enough */ }
     }
   }, []);
-  // The empty space under a short note belongs to the note: a tap there
-  // resumes typing at its end.
+  // The empty space around the text belongs to the note. Under it (a short
+  // note), a tap resumes typing at its end; beside a line, it places the
+  // caret on that line, as a tap on the line would: the note's end, out of
+  // sight, took the next key there. A drag that selected text and ended
+  // out there keeps its selection.
   const focusEditorFromBlankArea = (e) => {
     if (viewMode || mType !== "text" || noteReadOnly) return;
     if (e.target.closest(".rt-editor-content, .sticky, button, a, img, input, textarea")) return;
-    richEditorRef.current?.commands.focus("end", { scrollIntoView: false });
+    const editor = richEditorRef.current;
+    if (!editor || window.getSelection()?.isCollapsed === false) return;
+    const text = editor.view.dom.getBoundingClientRect();
+    if (e.clientY >= text.bottom) {
+      editor.commands.focus("end", { scrollIntoView: false });
+      return;
+    }
+    const hit = editor.view.posAtCoords({
+      left: Math.min(Math.max(e.clientX, text.left + 1), text.right - 1),
+      top: Math.max(e.clientY, text.top + 1),
+    });
+    if (hit) editor.commands.focus(hit.pos, { scrollIntoView: false });
   };
   // Mobile-only: the rich-text toolbar moves out of the sticky header
   // (which is too cramped on phone widths) and lives inside a bottom

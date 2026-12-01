@@ -1,6 +1,7 @@
 import React, { useEffect, useImperativeHandle, useMemo, useRef, forwardRef } from "react";
 import { createPortal } from "react-dom";
 import { useEditor, EditorContent } from "@tiptap/react";
+import { createDocument } from "@tiptap/core";
 import { buildRichTextExtensions } from "./richTextSchema.js";
 import {
   contentToRichDoc,
@@ -12,6 +13,32 @@ import {
 import { clipboardEditorProps } from "../../utils/richTextClipboard.js";
 import RichTextToolbar from "./RichTextToolbar.jsx";
 import { isInListItem } from "./extensions/WordKeys.js";
+
+// Puts a document that came from elsewhere (the server, another device, the
+// note's undo buttons) in the editor by replacing only the part that differs,
+// so the caret and the view stay where they are when the change is elsewhere:
+// a whole-document replace sent the caret to the end, out of sight, and the
+// next key scrolled down there. Kept out of the editor's undo history: Ctrl+Z
+// undoes the user's own typing, not a change that arrived meanwhile.
+function applyExternalDoc(editor, json) {
+  const { state } = editor;
+  const next = createDocument(json, editor.schema);
+  const start = state.doc.content.findDiffStart(next.content);
+  if (start == null) return;
+  let { a: endA, b: endB } = state.doc.content.findDiffEnd(next.content);
+  // Repeated content can make both ends overlap the start: move them past it.
+  const overlap = start - Math.min(endA, endB);
+  if (overlap > 0) {
+    endA += overlap;
+    endB += overlap;
+  }
+  editor.view.dispatch(
+    state.tr
+      .replace(start, endA, next.slice(start, endB))
+      .setMeta("preventUpdate", true)
+      .setMeta("addToHistory", false),
+  );
+}
 
 /**
  * RichTextEditor
@@ -100,8 +127,8 @@ const RichTextEditor = forwardRef(function RichTextEditor(
   );
 
   // We seed the editor once, then push external content changes through
-  // setContent when the source note changes (different note id, server patch,
-  // undo from outside). For normal edits the editor owns the doc and we do
+  // applyExternalDoc when the source note changes (different note id, server
+  // patch, undo from outside). For normal edits the editor owns the doc and we do
   // NOT round-trip the string back in.
   const initialContent = useMemo(
     () => contentToRichDoc(value),
@@ -224,11 +251,11 @@ const RichTextEditor = forwardRef(function RichTextEditor(
       lastAppliedRef.current = value;
       return;
     }
-    editor.commands.setContent(incomingDoc, { emitUpdate: false });
+    applyExternalDoc(editor, incomingDoc);
     lastAppliedRef.current = value;
     // Track what the editor now holds so the fast-path "parent echoed our
     // doc back" check on the next value change reflects reality. Without
-    // this, after an external setContent (undo/redo, server patch) the ref
+    // this, after an external change (undo/redo, server patch) the ref
     // still pointed at the user's last typed doc, and re-applying that same
     // doc through redo was treated as an echo and silently skipped.
     lastEmittedRef.current = incomingDoc;
