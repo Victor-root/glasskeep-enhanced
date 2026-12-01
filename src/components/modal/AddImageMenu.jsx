@@ -115,7 +115,9 @@ export default function AddImageMenu({
    from. Mounted only while the popover is open, so it reopens on the menu. */
 function AttachPanel({ items, runItem, tint, logos, selectedLogo, onPickLogo, onUploadLogo, onDeleteLogo }) {
   const [view, setView] = useState("menu");
-  const [cameBack, setCameBack] = useState(false);
+  // How the view shown came in: none when the panel opens, "forward" or
+  // "back" once the user moved from one view to the other.
+  const [slide, setSlide] = useState(null);
   const [height, setHeight] = useState(null);
   const viewRef = useRef(null);
   useLayoutEffect(() => {
@@ -128,8 +130,8 @@ function AttachPanel({ items, runItem, tint, logos, selectedLogo, onPickLogo, on
   const tiles = items.filter((item) => item.shortLabel);
   const rows = items.filter((item) => !item.shortLabel);
   const width = view === "logos" ? LOGO_VIEW_W : tiles.length * 96 + 16;
-  const open = (next, back) => { setCameBack(back); setView(next); };
-  const pick = (item) => (item.key === "logo" ? open("logos", false) : runItem(item));
+  const open = (next, direction) => { setSlide(direction); setView(next); };
+  const pick = (item) => (item.key === "logo" ? open("logos", "forward") : runItem(item));
 
   return (
     <div
@@ -137,11 +139,11 @@ function AttachPanel({ items, runItem, tint, logos, selectedLogo, onPickLogo, on
       style={{ width, height: height ?? undefined, "--gk-pop-tint": tint }}
       onClick={(e) => e.stopPropagation()}
     >
-      <div ref={viewRef} key={view} className={`gk-pop-view${cameBack ? " gk-pop-view--back" : ""}`} style={{ width }}>
+      <div ref={viewRef} key={view} className={`gk-pop-view${slide ? ` gk-pop-view--${slide}` : ""}`} style={{ width }}>
         {view === "logos" ? (
           <>
             <div className="gk-pop-view-head">
-              <button type="button" className="gk-pop-back" aria-label={t("back")} onClick={() => open("menu", true)}>
+              <button type="button" className="gk-pop-back" aria-label={t("back")} onClick={() => open("menu", "back")}>
                 <TI.ChevronLeft className="tabler-icon" />
               </button>
               {t("logo")}

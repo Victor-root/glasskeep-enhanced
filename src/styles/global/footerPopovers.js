@@ -194,7 +194,8 @@ html.dark .gk-swatch--on .gk-swatch-dot {
 }
 
 /* A panel with several views (the attach menu and its logo library): its
-   size follows the view shown, which slides in from the side it comes from.
+   size follows the view shown, which slides in from the side it comes from
+   (not when the panel opens: it only fades in, like the other menus).
    The view keeps the width it is laid out at, the panel clipping it. */
 .gk-soft-pop--views {
   box-sizing: content-box;
@@ -205,9 +206,9 @@ html.dark .gk-swatch--on .gk-swatch-dot {
 .gk-pop-view {
   box-sizing: border-box;
   padding: 12px;
-  animation: gkViewForward 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.gk-pop-view--back { animation-name: gkViewBack; }
+.gk-pop-view--forward { animation: gkViewForward 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.gk-pop-view--back { animation: gkViewBack 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes gkViewForward {
   from { opacity: 0; transform: translateX(28px); }
 }
@@ -216,7 +217,8 @@ html.dark .gk-swatch--on .gk-swatch-dot {
 }
 @media (prefers-reduced-motion: reduce) {
   .gk-soft-pop--views { transition: none; }
-  .gk-pop-view { animation: none; }
+  .gk-pop-view--forward,
+  .gk-pop-view--back { animation: none; }
 }
 .gk-pop-view-head {
   display: flex;
