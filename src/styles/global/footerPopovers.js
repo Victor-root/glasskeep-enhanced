@@ -1,5 +1,5 @@
 // Desktop popovers of the note modal footer: the soft panels (colour,
-// attach, more options: tinted with the note's colour through
+// attach, logo, more options: tinted with the note's colour through
 // --gk-pop-tint, tiles and rows with a coloured icon blob), the frosted tag
 // panel, and the colour swatches shared with the phone colour sheet.
 // Only opacity and transform animate, on the compositor.
@@ -191,6 +191,109 @@ html.dark .gk-swatch--on .gk-swatch-dot {
 .gk-swatch--on .gk-swatch-name {
   font-weight: 700;
   opacity: 1;
+}
+
+/* ── Logo picker ── */
+.gk-logo-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.gk-logo-cell {
+  position: relative;
+}
+.gk-logo-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 6px;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid rgb(30 27 46 / 0.07);
+  background: rgb(255 255 255 / 0.78);
+  cursor: pointer;
+  transition: background-color 150ms, transform 150ms, box-shadow 200ms;
+}
+html.dark .gk-logo-tile {
+  border-color: rgb(255 255 255 / 0.08);
+  background: rgb(255 255 255 / 0.06);
+}
+.gk-logo-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 10px;
+}
+.gk-logo-tile:active { transform: scale(0.95); }
+.gk-logo-tile--on,
+html.dark .gk-logo-tile--on {
+  box-shadow: 0 0 0 3px var(--gk-chrome-accent);
+}
+.gk-logo-tile:focus-visible {
+  outline: 2px solid var(--gk-chrome-accent);
+  outline-offset: 2px;
+}
+.gk-logo-add {
+  border: 2px dashed rgb(30 27 46 / 0.2);
+  background: transparent;
+  color: rgb(30 27 46 / 0.45);
+}
+html.dark .gk-logo-add {
+  border-color: rgb(255 255 255 / 0.22);
+  background: transparent;
+  color: rgb(255 255 255 / 0.5);
+}
+.gk-logo-add svg {
+  width: 24px;
+  height: 24px;
+}
+.gk-logo-del {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 10px;
+  border: 2px solid #fff;
+  background: #ef4444;
+  color: #fff;
+  cursor: pointer;
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 150ms, transform 150ms, background-color 150ms;
+}
+html.dark .gk-logo-del { border-color: #1b1926; }
+.gk-logo-del svg {
+  width: 10px;
+  height: 10px;
+}
+.gk-logo-cell:hover .gk-logo-del,
+.gk-logo-del:focus-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+@media (hover: hover) {
+  .gk-logo-tile:hover { background: #fff; }
+  html.dark .gk-logo-tile:hover { background: rgb(255 255 255 / 0.11); }
+  .gk-logo-add:hover,
+  html.dark .gk-logo-add:hover {
+    border-color: var(--gk-chrome-accent);
+    background: transparent;
+    color: var(--gk-chrome-accent);
+  }
+  .gk-logo-del:hover { background: #dc2626; }
+}
+.gk-logo-empty {
+  margin-top: 12px;
+  font-size: 12px;
+  text-align: center;
+  opacity: 0.6;
 }
 
 /* ── Frosted tag panel ── */

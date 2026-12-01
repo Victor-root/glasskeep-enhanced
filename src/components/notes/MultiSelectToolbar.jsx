@@ -570,7 +570,6 @@ export default function MultiSelectToolbar({
             anchorRef={multiLogoBtnRef}
             open={showLogoPicker}
             onClose={() => setShowLogoPicker(false)}
-            dark={dark}
             logos={logoLibrary || []}
             selectedSrc={undefined}
             onPickExisting={(logo) => {

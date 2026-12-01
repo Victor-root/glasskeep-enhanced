@@ -152,7 +152,7 @@ export default function FooterImageButton({
         anchorRef={imageBtnRef}
         open={logoPickerOpen}
         onClose={() => setLogoPickerOpen(false)}
-        dark={dark}
+        tint={sheetBg}
         logos={logoLibrary}
         selectedSrc={noteIcon?.src}
         onPickExisting={handlePickExistingLogo}
