@@ -41,6 +41,10 @@ Headline features: **file attachments**, a **ZIP backup** that carries them, and
 - Dragging a card from the top of the list triggered pull-to-refresh on Android.
 - Long digit runs were underlined as phone numbers, the QR scanner's camera could stay off, and a few small display glitches.
 
+### 🛠️ Upgrade
+
+Nothing to do by hand: the one-click update (and `install.sh`'s update option) installs the new version, Docker users get it with the new image, and the database migrates automatically on restart, after a copy of it is taken. Attached files are kept in a `note-files` folder beside the database: include it in your backups (Docker keeps it in the `/data` volume). Install the Android app **1.6.0** to choose where backups go, trust a self-signed certificate and get the server screen when the server does not answer.
+
 ## 🚀 v2.7.0 (2026-10-21)
 
 Headline feature: **single sign-on** with any OpenID Connect provider (Pocket ID, Authentik, Keycloak, Authelia, …), passkeys included, on the web and in the Android app. Also in this release: GlassKeep now runs on **Node.js 26**, installed for you by the updater, every library moves to its latest version, and the phone interface gets a large round of polish.
