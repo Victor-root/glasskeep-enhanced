@@ -14,23 +14,27 @@ export default function Popover({ anchorRef, open, onClose, children, offset = 8
       const a = anchorRef?.current;
       if (!a) return;
       const r = a.getBoundingClientRect();
-      let top = r.bottom + offset;
-      let left = r.left;
+      const top = r.bottom + offset;
+      const left = r.left;
       setPos({ top, left });
       requestAnimationFrame(() => {
         const el = boxRef.current;
         if (!el) return;
         const bw = el.offsetWidth;
         const bh = el.offsetHeight;
-        let t = top;
         let l = left;
         const vw = window.innerWidth;
         const vh = window.innerHeight;
         if (l + bw + 8 > vw) l = Math.max(8, vw - bw - 8);
-        if (t + bh + 8 > vh) {
-          t = Math.max(8, r.top - bh - offset);
-        }
-        setPos({ top: t, left: l });
+        // Above the anchor when it does not fit below, held by its bottom
+        // edge: a menu that changes size (the attach menu's logo view) grows
+        // upwards, staying on its anchor. Pinned to the top of the screen
+        // when it is taller than the room above.
+        const dropUp = top + bh + 8 > vh;
+        const roomAbove = r.top - offset;
+        setPos(dropUp
+          ? (roomAbove - bh < 8 ? { top: 8, left: l } : { bottom: vh - roomAbove, left: l })
+          : { top, left: l });
         setReady(true);
 
         // Set arrow CSS variables on the first child (the styled content div)
@@ -38,7 +42,7 @@ export default function Popover({ anchorRef, open, onClose, children, offset = 8
           const fc = el.firstElementChild;
           if (fc) {
             const arrowLeft = r.left + r.width / 2 - l - 6;
-            const dir = t < r.top ? "down" : "up";
+            const dir = dropUp ? "down" : "up";
             fc.style.setProperty("--arrow-left", `${arrowLeft}px`);
             fc.dataset.arrow = dir;
             const nearLeft = arrowLeft < 20;
@@ -78,7 +82,7 @@ export default function Popover({ anchorRef, open, onClose, children, offset = 8
   return createPortal(
     <div
       ref={boxRef}
-      style={{ position: "fixed", top: pos.top, left: pos.left, zIndex: 10000, visibility: ready ? "visible" : "hidden" }}
+      style={{ position: "fixed", ...pos, zIndex: 10000, visibility: ready ? "visible" : "hidden" }}
     >
       {children}
     </div>,

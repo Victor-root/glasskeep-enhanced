@@ -146,6 +146,11 @@ export default function FooterImageButton({
           onAddFiles={addAttachments ? () => attachmentInputRef.current?.click() : null}
           asSheet={!isDesktop}
           sheetBackground={sheetBg}
+          logos={logoLibrary}
+          selectedLogo={noteIcon?.src}
+          onPickLogo={handlePickExistingLogo}
+          onUploadLogo={() => modalIconFileRef?.current?.click()}
+          onDeleteLogo={deleteLogoFromLibrary}
         />
       )}
       <LogoPickerPopover

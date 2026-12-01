@@ -665,6 +665,7 @@ loginUnexpectedError: "Impossible de se connecter. Vérifiez votre réseau et r�
   redoShortcut: "Rétablir (Ctrl+Y)",
   image: "Image",
   logo: "Logo",
+  back: "Retour",
   file: "Fichier",
 
   // Password change

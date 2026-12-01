@@ -193,6 +193,66 @@ html.dark .gk-swatch--on .gk-swatch-dot {
   opacity: 1;
 }
 
+/* A panel with several views (the attach menu and its logo library): its
+   size follows the view shown, which slides in from the side it comes from.
+   The view keeps the width it is laid out at, the panel clipping it. */
+.gk-soft-pop--views {
+  box-sizing: content-box;
+  padding: 0;
+  overflow: hidden;
+  transition: width 240ms cubic-bezier(0.2, 0.8, 0.2, 1), height 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.gk-pop-view {
+  box-sizing: border-box;
+  padding: 12px;
+  animation: gkViewForward 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.gk-pop-view--back { animation-name: gkViewBack; }
+@keyframes gkViewForward {
+  from { opacity: 0; transform: translateX(28px); }
+}
+@keyframes gkViewBack {
+  from { opacity: 0; transform: translateX(-28px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gk-soft-pop--views { transition: none; }
+  .gk-pop-view { animation: none; }
+}
+.gk-pop-view-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: -4px 0 10px -4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.gk-pop-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.gk-pop-back svg {
+  width: 18px;
+  height: 18px;
+}
+@media (hover: hover) {
+  .gk-pop-back:hover { background: rgb(255 255 255 / 0.7); }
+  html.dark .gk-pop-back:hover { background: rgb(255 255 255 / 0.08); }
+}
+.gk-pop-back:focus-visible {
+  outline: 2px solid var(--gk-chrome-accent);
+  outline-offset: 2px;
+}
+
 /* ── Logo picker ── */
 .gk-logo-grid {
   display: grid;

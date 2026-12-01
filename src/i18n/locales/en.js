@@ -665,6 +665,7 @@ loginUnexpectedError: "Unable to sign in. Check your connection and try again.",
   redoShortcut: "Redo (Ctrl+Y)",
   image: "Image",
   logo: "Logo",
+  back: "Back",
   file: "File",
 
   // Password change

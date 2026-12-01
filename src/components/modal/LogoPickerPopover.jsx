@@ -47,6 +47,23 @@ export default function LogoPickerPopover({
         ...(tint && { "--gk-pop-tint": tint }),
       }}
     >
+      <LogoGrid
+        logos={logos}
+        selectedSrc={selectedSrc}
+        onPick={(logo) => { onPickExisting?.(logo); onClose?.(); }}
+        onUpload={() => { onUploadNew?.(); onClose?.(); }}
+        onDelete={onDeleteLogo}
+      />
+    </div>,
+    document.body
+  );
+}
+
+/** The library's logos and the upload tile, in the logo picker above and in
+ *  the attach menu's logo view. */
+export function LogoGrid({ logos, selectedSrc, onPick, onUpload, onDelete }) {
+  return (
+    <>
       <div className="gk-logo-grid">
         {logos.map((logo) => {
           const isSelected = selectedSrc && logo.src === selectedSrc;
@@ -56,8 +73,7 @@ export default function LogoPickerPopover({
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onPickExisting?.(logo);
-                  onClose?.();
+                  onPick(logo);
                 }}
                 aria-label={logo.name || t("noteIcon")}
                 aria-pressed={!!isSelected}
@@ -66,12 +82,12 @@ export default function LogoPickerPopover({
               >
                 <img src={logo.src} alt={logo.name || ""} draggable={false} />
               </button>
-              {onDeleteLogo && (
+              {onDelete && (
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onDeleteLogo(logo.id);
+                    onDelete(logo.id);
                   }}
                   aria-label={t("deleteLogo")}
                   data-tooltip={t("deleteLogo")}
@@ -92,8 +108,7 @@ export default function LogoPickerPopover({
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            onUploadNew?.();
-            onClose?.();
+            onUpload();
           }}
           aria-label={t("addLogo")}
           data-tooltip={t("addLogo")}
@@ -111,7 +126,6 @@ export default function LogoPickerPopover({
       </div>
 
       {logos.length === 0 && <div className="gk-logo-empty">{t("noLogosYet")}</div>}
-    </div>,
-    document.body
+    </>
   );
 }
