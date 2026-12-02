@@ -4,9 +4,8 @@
 // other's numbering across whatever stands between them: removing the
 // number of a middle item, or Enter on an empty middle item, splits the
 // list in two halves that keep the id, so the second half goes on from
-// where the first stopped. A list started by typing "1. " or "5. " gets
-// an id of its own and starts at the typed number; the toolbar button and
-// Ctrl+Shift+7 continue the closest list above, as Word does.
+// where the first stopped. Any other new list gets an id of its own: it
+// starts at 1, or at the number typed to start it ("5. ").
 //
 // Lists saved before this have no id: they keep their former numbering,
 // restarting after anything but a code block, and get their ids when an
@@ -22,24 +21,22 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { wordSelectionToggle } from "./ListToggles.js";
 
-const CONTINUE_META = "gkContinueList";
 const numberingKey = new PluginKey("listNumbering");
 
 const newListId = () => Math.random().toString(36).slice(2, 10);
 
 // Visits every ordered list with what came before it in the same
-// container (the document, a quote, a list item): `previous`, the closest
-// list above; `legacyPrevious`, the list it continued before ids existed
-// (only code blocks in between); `byId`, the last list of each id. Lists
-// continue only within their container. `visit` returns the list's entry.
+// container (the document, a quote, a list item): `legacyPrevious`, the
+// list it continued before ids existed (only code blocks in between);
+// `byId`, the last list of each id. Lists continue only within their
+// container. `visit` returns the list's entry.
 function eachOrderedList(doc, visit) {
   const scan = (node, contentStart) => {
-    const seen = { previous: null, legacyPrevious: null, byId: new Map() };
+    const seen = { legacyPrevious: null, byId: new Map() };
     node.forEach((child, offset) => {
       const pos = contentStart + offset;
       if (child.type.name === "orderedList") {
         const entry = visit(child, pos, seen);
-        seen.previous = entry;
         seen.legacyPrevious = entry;
         if (entry.listId) seen.byId.set(entry.listId, entry);
       } else if (child.type.name !== "codeBlock") {
@@ -65,14 +62,13 @@ export function orderedListStarts(doc) {
   return starts;
 }
 
-// Gives an id to every ordered list without one: the closest list above
-// when `continuePrevious`, else the list it continued before ids existed,
-// else a new one.
-export function assignListIds(tr, { continuePrevious = false } = {}) {
+// Gives an id to every ordered list without one: the list it continued
+// before ids existed, else a new one.
+export function assignListIds(tr) {
   eachOrderedList(tr.doc, (node, pos, seen) => {
     let { listId } = node.attrs;
     if (!listId) {
-      listId = (continuePrevious && seen.previous?.listId) || seen.legacyPrevious?.listId || newListId();
+      listId = seen.legacyPrevious?.listId || newListId();
       tr.setNodeMarkup(pos, undefined, { ...node.attrs, listId });
     }
     return { listId };
@@ -112,10 +108,7 @@ export const NumberedOrderedList = OrderedList.extend({
   },
 
   addCommands() {
-    return {
-      ...this.parent?.(),
-      toggleOrderedList: () => wordSelectionToggle(this, (tr) => tr.setMeta(CONTINUE_META, true)),
-    };
+    return { ...this.parent?.(), toggleOrderedList: () => wordSelectionToggle(this) };
   },
 
   addInputRules() {
@@ -144,8 +137,7 @@ export const NumberedOrderedList = OrderedList.extend({
         },
         appendTransaction(transactions, _oldState, newState) {
           if (!transactions.some((t) => t.docChanged)) return null;
-          const continuePrevious = transactions.some((t) => t.getMeta(CONTINUE_META));
-          const tr = assignListIds(newState.tr, { continuePrevious });
+          const tr = assignListIds(newState.tr);
           return tr.docChanged ? tr : null;
         },
         // Lists saved before ids existed get theirs on opening, with no

@@ -17,14 +17,12 @@ function leaveOutBlockAtEnd(tr) {
   if (end.from > $from.pos) tr.setSelection(TextSelection.create(tr.doc, $from.pos, end.from));
 }
 
-// The list's toggle command, taking the selection in as above. `before`
-// runs on the transaction first (the ordered list marks it there).
-export function wordSelectionToggle(extension, before = () => {}) {
+// The list's toggle command, taking the selection in as above.
+export function wordSelectionToggle(extension) {
   return ({ chain }) =>
     chain()
       .command(({ tr }) => {
         leaveOutBlockAtEnd(tr);
-        before(tr);
         return true;
       })
       .toggleList(extension.name, extension.options.itemTypeName, extension.options.keepMarks)

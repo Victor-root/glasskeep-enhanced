@@ -1,5 +1,10 @@
 # 📋 Changelog
 
+## 🚀 v2.8.1 (unreleased)
+
+### 🐛 Fixed
+- **A new numbered list starts at 1** (issue #36): made with the toolbar button or Ctrl+Shift+7 after a title or any text, it continued the list above. Type "4. " to go on from a list on purpose.
+
 ## 🚀 v2.8.0 (2026-12-01)
 
 Headline features: **file attachments**, a **ZIP backup** that carries them, and **live drag-and-drop reordering** of notes. Also: **update channels** with validated betas, a note that follows the **phone keyboard**, and sync fixes for text that could disappear or come back while typing.
