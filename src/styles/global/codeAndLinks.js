@@ -186,7 +186,10 @@ html:not(.dark) .code-copy-btn {
 /* Drag handle cursor – native OS move cursor */
 .checklist-grab-handle { cursor: move; }
 .checklist-grab-handle:active { cursor: move; }
-.masonry-grid { display: flex; margin-left: -0.75rem; width: auto; }
-.masonry-grid-column { padding-left: 0.75rem; background-clip: padding-box; }
-.masonry-grid-column > div { margin-bottom: 0.75rem; }
+/* Two columns of three 4px dots, 2px apart (GripDots). */
+.gk-grip-dots {
+  width: 10px;
+  height: 16px;
+  background: radial-gradient(circle, currentColor 2px, transparent 2px) -1px -1px / 6px 6px;
+}
 `;

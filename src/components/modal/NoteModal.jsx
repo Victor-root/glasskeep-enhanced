@@ -2,6 +2,12 @@ import React from "react";
 import { t } from "../../i18n";
 import ModalHeader from "./ModalHeader.jsx";
 import ModalFooter from "./ModalFooter.jsx";
+import { noteModalFillsScreen } from "./noteModalLayout.js";
+
+// The note's entrance is held until two frames in a row come on time (a 60 Hz
+// frame and some slack), at most this long.
+const ENTRANCE_ON_TIME_MS = 24;
+const ENTRANCE_HOLD_MAX_MS = 400;
 import Sheet from "../common/Sheet.jsx";
 import NoteAiChatPanel from "../notes/NoteAiChatPanel.jsx";
 import ModalImagesGrid from "./ModalImagesGrid.jsx";
@@ -13,7 +19,14 @@ import FederationReadOnlyBanner from "./FederationReadOnlyBanner.jsx";
 import NoteModalBody from "./NoteModalBody.jsx";
 import NoteEditedStamp from "./NoteEditedStamp.jsx";
 import useModalHistory from "../../hooks/useModalHistory.js";
+import useRootFlag from "../../hooks/useRootFlag.js";
+import { perfCapture } from "../../utils/perfDebug.js";
+import useNoteKeyboardLayout from "../../hooks/useNoteKeyboardLayout.js";
+import useNoteAttachments from "../../hooks/useNoteAttachments.js";
+import ModalAttachments from "./ModalAttachments.jsx";
+import useVirtualKeyboardBridge from "../../hooks/useVirtualKeyboardBridge.js";
 import { getContentImages } from "../../utils/noteIcon.js";
+import TI from "../../icons/editor/index.jsx";
 import { modalBgFor, scrollColorsFor, solid, bgFor, toHex, audioAccentColor, compositeOver } from "../../utils/colors.js";
 import { setThemeColor, currentStatusBarColor, setNavBarColor } from "../../utils/systemBars.js";
 
@@ -85,7 +98,7 @@ export default function NoteModal({
   suppressTagBlurRef,
   modalColorBtnRef,
   scrimClickStartRef,
-  savedModalScrollRatioRef,
+  modalScrollAnchorRef,
   // derived
   activeNoteObj,
   onSetReminder,
@@ -146,6 +159,10 @@ export default function NoteModal({
   notes,
   currentUser,
   tagFilter,
+  materializeDraftIfNeeded,
+  patchNoteAttachments,
+  showToast,
+  showGenericConfirm,
   // handlers
   onScrimClose, // when set (SBS mode), called on backdrop click to close both panes
   closeModal,
@@ -200,6 +217,15 @@ export default function NoteModal({
   const isDrawEdit = mType === 'draw' && drawMode === 'draw';
   const isDrawView = mType === 'draw' && drawMode !== 'draw';
   const isAudio = mType === 'audio';
+  // The body fades in when the note switches between reading and editing,
+  // not when the note comes in: played along with the entrance, its own
+  // layer was merged back into the note's at the end, which repainted the
+  // whole note at once (a blank frame on a phone).
+  const bodyKey = isDrawEdit ? "draw" : viewMode ? "view" : "edit";
+  const [shownBody, setShownBody] = React.useState({ key: bodyKey, open, switched: false });
+  if (shownBody.key !== bodyKey || shownBody.open !== open) {
+    setShownBody({ key: bodyKey, open, switched: open && shownBody.open });
+  }
   // Cross-server: a mirrored note whose authority peer is unreachable /
   // locked / out of date is read-only. The note stays fully visible; only
   // editing is paused. (The server also rejects content edits as a
@@ -212,6 +238,52 @@ export default function NoteModal({
   const accessReadOnly = activeNoteObj?.access === "read";
   const noteReadOnly = fedReadOnly || accessReadOnly;
   const effViewMode = viewMode || noteReadOnly;
+
+  // An attachment shown in the image viewer, in place of the note's images.
+  const [attachmentPreview, setAttachmentPreview] = React.useState(null);
+  React.useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the viewer is closed from the app; this only forgets what it was showing
+    if (!imgViewOpen) setAttachmentPreview(null);
+  }, [imgViewOpen]);
+  const previewAttachment = React.useCallback((preview) => {
+    setAttachmentPreview(preview);
+    openImageViewer(0);
+  }, [openImageViewer]);
+  const noteAttachments = useNoteAttachments({
+    note: activeNoteObj,
+    noteId: activeId,
+    canEdit: !noteReadOnly && !activeNoteObj?.trashed && tagFilter !== "TRASHED" && mType !== "audio",
+    materializeDraftIfNeeded,
+    patchNoteAttachments,
+    showToast,
+    showGenericConfirm,
+    onPreviewImage: previewAttachment,
+  });
+
+  // Files dragged over the note. The events fire for every child crossed, so
+  // the overlay follows a count rather than the last one.
+  const [dragDepth, setDragDepth] = React.useState(0);
+  const carriesFiles = (e) => !!noteAttachments.addFiles && Array.from(e.dataTransfer?.types || []).includes("Files");
+  const fileDropHandlers = {
+    onDragEnter: (e) => {
+      if (!carriesFiles(e)) return;
+      e.preventDefault();
+      setDragDepth((d) => d + 1);
+    },
+    onDragOver: (e) => {
+      if (carriesFiles(e)) e.preventDefault();
+    },
+    onDragLeave: (e) => {
+      if (carriesFiles(e)) setDragDepth((d) => Math.max(0, d - 1));
+    },
+    onDrop: (e) => {
+      if (!carriesFiles(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setDragDepth(0);
+      noteAttachments.addFiles(e.dataTransfer.files);
+    },
+  };
 
   // Track draw mode transitions for animation
   const prevDrawEditRef = React.useRef(false);
@@ -227,6 +299,7 @@ export default function NoteModal({
   const { undo, redo, canUndo, canRedo } = useModalHistory({
     mTitle, mBody, mItems,
     setMTitle, setMBody, setMItems,
+    saveItems: syncChecklistItems,
     open, activeId, mType, viewMode,
   });
 
@@ -248,6 +321,27 @@ export default function NoteModal({
       try { el.setSelectionRange(len, len); } catch { /* selection unsupported: focus alone is enough */ }
     }
   }, []);
+  // The empty space around the text belongs to the note. Under it (a short
+  // note), a tap resumes typing at its end; beside a line, it places the
+  // caret on that line, as a tap on the line would: the note's end, out of
+  // sight, took the next key there. A drag that selected text and ended
+  // out there keeps its selection.
+  const focusEditorFromBlankArea = (e) => {
+    if (viewMode || mType !== "text" || noteReadOnly) return;
+    if (e.target.closest(".rt-editor-content, .sticky, button, a, img, input, textarea")) return;
+    const editor = richEditorRef.current;
+    if (!editor || window.getSelection()?.isCollapsed === false) return;
+    const text = editor.view.dom.getBoundingClientRect();
+    if (e.clientY >= text.bottom) {
+      editor.commands.focus("end", { scrollIntoView: false });
+      return;
+    }
+    const hit = editor.view.posAtCoords({
+      left: Math.min(Math.max(e.clientX, text.left + 1), text.right - 1),
+      top: Math.max(e.clientY, text.top + 1),
+    });
+    if (hit) editor.commands.focus(hit.pos, { scrollIntoView: false });
+  };
   // Mobile-only: the rich-text toolbar moves out of the sticky header
   // (which is too cramped on phone widths) and lives inside a bottom
   // sheet the user opens via the "Mise en forme" footer button. The
@@ -310,10 +404,9 @@ export default function NoteModal({
      the moment that modal closes, putting the note's color back. */
   React.useEffect(() => {
     if (collaborationModalOpen) return;
-    const pageColor = currentStatusBarColor();
     if (!open) {
       window.__noteModalOpen = false;
-      setThemeColor(pageColor);
+      setThemeColor(currentStatusBarColor());
       return;
     }
     window.__noteModalOpen = true;
@@ -355,13 +448,78 @@ export default function NoteModal({
   );
 
   // Force mobile layout when running inside Android WebView (tablets)
-  const mobileLayout = windowWidth < 640 || isLandscapeMobile || isWebView;
+  const mobileLayout = noteModalFillsScreen(windowWidth, isLandscapeMobile, isWebView);
+
+  // Full screen, the open note hides the notes: once it has come in, until it
+  // starts leaving, they are left out of rendering (html[data-gk-page-covered]).
+  const [cameIn, setCameIn] = React.useState(false);
+  if (!open && cameIn) setCameIn(false);
+  useRootFlag("data-gk-page-covered", mobileLayout && open && cameIn && !isModalClosing);
+
+  // The page behind stays still while the note is open, its scrollbar's
+  // width made up for where scrollbars take room. Full screen, only while the
+  // note covers it: locking or freeing the page's scroll has the browser
+  // redraw what lies under the note, which added to the note's own drawing
+  // as it came in, and is done with the notes coming back before it leaves.
+  const pageLocked = open && (mobileLayout ? cameIn && !isModalClosing : true);
+  React.useEffect(() => {
+    if (!pageLocked) return undefined;
+    // Touch screens draw scrollbars over the page: nothing to make up for,
+    // and measuring would lay the page out while the note opens.
+    const scrollbarW = window.matchMedia?.("(pointer: coarse)").matches
+      ? 0
+      : window.innerWidth - document.documentElement.clientWidth;
+    const prevOverflow = document.body.style.overflow;
+    const prevPaddingRight = document.body.style.paddingRight;
+    document.body.style.overflow = "hidden";
+    if (scrollbarW > 0) document.body.style.paddingRight = `${scrollbarW}px`;
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.body.style.paddingRight = prevPaddingRight;
+    };
+  }, [pageLocked]);
+
+  // Its entrance waits until the note is drawn: laying it out and painting
+  // it the first time takes long (most of all on a cold start, or with fonts
+  // and emoji drawn for the first time), and an animation started with it
+  // stuttered through that drawing. The note is drawn while held (nearly
+  // transparent, see modalAnimations.js), and the hold ends once frames
+  // come on time again, or after ENTRANCE_HOLD_MAX_MS.
+  const scrimRef = React.useRef(null);
+  // Debug builds of the Android app: logs how smoothly the note opens and
+  // switches between reading and editing.
+  React.useLayoutEffect(() => {
+    if (open) perfCapture(`note ${viewMode ? "view" : "edit"}`);
+  }, [open, viewMode]);
+  React.useLayoutEffect(() => {
+    const scrim = scrimRef.current;
+    if (!open || !scrim) return undefined;
+    scrim.setAttribute("data-entrance-waiting", "");
+    let frames = 0;
+    let last = 0;
+    let started = 0;
+    let onTime = 0;
+    const wait = (now) => {
+      frames += 1;
+      if (!started) started = now;
+      // The drawing only starts a frame or two after the note is laid out.
+      onTime = frames > 2 && now - last < ENTRANCE_ON_TIME_MS ? onTime + 1 : 0;
+      last = now;
+      if (onTime >= 2 || now - started > ENTRANCE_HOLD_MAX_MS) scrim.removeAttribute("data-entrance-waiting");
+      else frame = requestAnimationFrame(wait);
+    };
+    let frame = requestAnimationFrame(wait);
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
 
   /* Android navigation bar: on the mobile layout it sits right under the
      footer, so it takes the footer's own colour (its translucent tint over
      the note's background) rather than the note's; handed back to the
      theme colour once the note closes. */
   const footerRef = React.useRef(null);
+  const keyboardManaged = isWebView || (mobileLayout && "virtualKeyboard" in navigator);
+  useVirtualKeyboardBridge(keyboardManaged && !isWebView && !!open);
+  useNoteKeyboardLayout(keyboardManaged && !!open, modalScrollRef, footerRef);
   // Only the instance that coloured the bar hands it back, so a closed side
   // note never clears the colour the other one set.
   const navBarColoredRef = React.useRef(false);
@@ -371,9 +529,17 @@ export default function NoteModal({
       navBarColoredRef.current = false;
       return;
     }
-    if (!footerRef.current) return;
-    setNavBarColor(compositeOver(getComputedStyle(footerRef.current).backgroundColor, modalBgFor(mColor, dark)));
-    navBarColoredRef.current = true;
+    if (!footerRef.current) return undefined;
+    // Read once the note's first frame is out: earlier, the footer's style
+    // would be worked out on the spot, in the middle of the note opening.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        if (!footerRef.current) return;
+        setNavBarColor(compositeOver(getComputedStyle(footerRef.current).backgroundColor, modalBgFor(mColor, dark)));
+        navBarColoredRef.current = true;
+      });
+    });
+    return () => cancelAnimationFrame(frame);
   }, [open, mobileLayout, mColor, dark]);
 
   // Per-note AI side panel.
@@ -479,13 +645,14 @@ export default function NoteModal({
   return (
     <>
       <div
-        className={`modal-scrim note-scrim-anim${isModalClosing ? ' closing' : ''} fixed inset-0 ${mobileLayout ? 'bg-black' : 'bg-black/40 max-sm:bg-black'} z-40 flex items-center justify-center ${noteAiSidebarLayout && noteAiAvailable ? 'gap-2' : ''} overscroll-contain`}
+        ref={scrimRef}
+        className={`modal-scrim note-scrim-anim${mobileLayout && !splitMode ? ' note-scrim-anim--full' : ''}${isModalClosing ? ' closing' : ''} fixed inset-0 ${mobileLayout ? 'bg-black' : 'bg-black/40 max-sm:bg-black'} z-40 flex items-center justify-center ${noteAiSidebarLayout && noteAiAvailable ? 'gap-2' : ''} overscroll-contain`}
         data-split-mode={splitMode ? "true" : undefined}
         data-split-side={splitMode ? splitSide : undefined}
         data-split-closing={splitClosing ? "true" : undefined}
         data-ai-panel-side={splitMode ? aiPanelSide : undefined}
         data-sbs-opposite-hidden={sbsOppositeHidden ? "true" : undefined}
-        style={mobileLayout
+        style={mobileLayout && !keyboardManaged
           ? { top: 'calc(-1 * var(--keyboard-pan))', bottom: 'var(--keyboard-pan)' }
           : undefined}
         onMouseDown={(e) => {
@@ -508,7 +675,8 @@ export default function NoteModal({
         }}
       >
         <div
-          className={`note-modal-anim${isModalClosing ? ' closing' : ''}${handoffNoTransition ? ' note-modal-anim--sbs-handoff' : ''}${suppressOpenReplay ? ' note-modal-anim--sbs-suppress-open-replay' : ''} glass-card rounded-none shadow-none w-full max-w-none ${
+          data-keyboard-managed={keyboardManaged ? "" : undefined}
+          className={`note-modal-anim${mobileLayout && !splitMode ? ' note-modal-anim--full' : ''}${isModalClosing ? ' closing' : ''}${handoffNoTransition ? ' note-modal-anim--sbs-handoff' : ''}${suppressOpenReplay ? ' note-modal-anim--sbs-suppress-open-replay' : ''} glass-card rounded-none shadow-none w-full max-w-none ${
             mobileLayout ? ''
             : isDrawEdit ? 'sm:w-screen sm:max-w-none sm:h-screen sm:!rounded-none'
             : isAudio ? 'sm:w-[92%] sm:max-w-2xl sm:h-[80vh] sm:rounded-2xl'
@@ -517,6 +685,8 @@ export default function NoteModal({
           style={{
             backgroundColor: modalBgFor(mColor, dark),
             height: mobileLayout ? '100dvh' : undefined,
+            // Full screen, the card's frame would only be a hairline on the edges.
+            border: mobileLayout ? 'none' : undefined,
             paddingTop: mobileLayout ? 'var(--safe-top)' : undefined,
             paddingLeft: mobileLayout && !edgeToEdgeLandscape ? 'var(--safe-left)' : undefined,
             paddingRight: mobileLayout ? 'var(--safe-right)' : undefined,
@@ -524,12 +694,23 @@ export default function NoteModal({
           onMouseDown={(e) => e.stopPropagation()}
           onMouseUp={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
+          onAnimationEnd={(e) => {
+            if (e.target === e.currentTarget && e.animationName.startsWith("noteModalIn")) setCameIn(true);
+          }}
           onKeyDown={handleModalKeyDown}
+          {...fileDropHandlers}
         >
+          {dragDepth > 0 && (
+            <div className="gk-attachment-drop" style={{ backgroundColor: modalBgFor(mColor, dark) }}>
+              <TI.Paperclip className="tabler-icon" />
+              {t("dropFilesToAttach")}
+            </div>
+          )}
           {/* Scroll container */}
           <div
             ref={modalScrollRef}
             data-modal-scroll
+            onClick={focusEditorFromBlankArea}
             className={`relative flex-1 min-h-0 mobile-hide-scrollbar modal-scroll-themed ${isDrawEdit ? 'flex flex-col overflow-hidden' : isAudio ? 'flex flex-col overflow-hidden' : 'overflow-y-auto overflow-x-auto'}`}
             style={(() => {
               const sc = scrollColorsFor(mColor, dark);
@@ -624,7 +805,8 @@ export default function NoteModal({
 
             {/* Content area */}
             <NoteModalBody
-              key={isDrawEdit ? 'draw' : viewMode ? 'view' : 'edit'}
+              key={bodyKey}
+              fadeIn={shownBody.switched}
               mType={mType}
               isDrawEdit={isDrawEdit}
               isDrawView={isDrawView}
@@ -657,6 +839,16 @@ export default function NoteModal({
               drawToolbarEl={drawToolbarEl}
               editedStamp={editedStamp}
               modalScrollable={modalScrollable}
+              attachments={!isDrawEdit && (
+                <ModalAttachments
+                  attachments={noteAttachments.attachments}
+                  onOpen={noteAttachments.open}
+                  onDownload={noteAttachments.download}
+                  onRemove={noteAttachments.remove}
+                  onCancel={noteAttachments.cancel}
+                  onRetry={noteAttachments.retry}
+                />
+              )}
             />
 
             {/* Absolute Edited stamp: only when NOT scrollable (hidden in
@@ -696,7 +888,9 @@ export default function NoteModal({
             // bar (its inset becomes the footer's bottom padding), so the bar
             // shows the footer's colour rather than the note's behind it.
             reserveNavBar={mobileLayout}
+            keyboardManaged={keyboardManaged}
             rootRef={footerRef}
+            addAttachments={noteAttachments.addFiles}
             isDesktop={isDesktopLayout}
             // tags
             mTagList={mTagList}
@@ -755,7 +949,7 @@ export default function NoteModal({
             onToggleDrawMode={() => setDrawMode((m) => m === "view" ? "draw" : "view")}
             onExitDrawToView={() => { setDrawMode("view"); setViewMode(readModeEnabled); }}
             modalScrollRef={modalScrollRef}
-            savedModalScrollRatioRef={savedModalScrollRatioRef}
+            modalScrollAnchorRef={modalScrollAnchorRef}
             // actions
             activeId={activeId}
             notes={notes}
@@ -871,7 +1065,7 @@ export default function NoteModal({
       {/* Fullscreen Image Viewer — content images only; the icon is
           intentionally hidden from the viewer and never indexable. */}
       {(() => {
-        const viewerImages = getContentImages(mImages);
+        const viewerImages = attachmentPreview ? [attachmentPreview] : getContentImages(mImages);
         if (!imgViewOpen || viewerImages.length === 0) return null;
         return (
           <FullscreenImageViewer
@@ -883,8 +1077,9 @@ export default function NoteModal({
             onPrev={prevImage}
             mobileNavVisible={mobileNavVisible}
             onResetMobileNav={resetMobileNav}
-            canRemove={mType === "checklist" || !viewMode}
+            canRemove={!attachmentPreview && (mType === "checklist" || !viewMode)}
             onRemoveImage={(id) => setMImages((prev) => prev.filter((x) => x.id !== id))}
+            onDownload={attachmentPreview ? () => noteAttachments.download(attachmentPreview.attachment) : undefined}
           />
         );
       })()}

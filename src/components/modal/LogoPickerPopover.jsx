@@ -2,7 +2,8 @@ import React, { useRef } from "react";
 import { createPortal } from "react-dom";
 import { t } from "../../i18n";
 import useAnchoredPanel from "../../hooks/useAnchoredPanel.js";
-import { anchoredArrowStyle } from "../../utils/anchoredPanel.js";
+
+const PANEL_W = 280;
 
 /**
  * Logo picker popover.
@@ -13,14 +14,14 @@ import { anchoredArrowStyle } from "../../utils/anchoredPanel.js";
  * badge revealed on hover that removes the logo from the library
  * (notes already using it keep their own copy).
  *
- * Visual style mirrors ColorPickerPanel: rounded-2xl, backdrop blur,
- * portal positioning, smart drop direction.
+ * A soft panel like the other footer menus, tinted with the note's colour
+ * (`tint`) when it opens from a note.
  */
 export default function LogoPickerPopover({
   anchorRef,
   open,
   onClose,
-  dark,
+  tint,
   logos = [],
   selectedSrc,
   onPickExisting,
@@ -28,80 +29,71 @@ export default function LogoPickerPopover({
   onDeleteLogo,
 }) {
   const panelRef = useRef(null);
-  const PANEL_W = 256;
-
   const pos = useAnchoredPanel({ open, anchorRef, panelRef, onClose, width: PANEL_W, minSpaceBelow: 280, followScroll: true });
 
   if (!open) return null;
-
-  const panelStyle = {
-    position: "fixed",
-    left: pos.left,
-    zIndex: 99999,
-    width: PANEL_W,
-    ...(pos.dropUp
-      ? { bottom: window.innerHeight - pos.top }
-      : { top: pos.top }),
-  };
-
-  const arrowDir = pos.dropUp ? "down" : "up";
-
   return createPortal(
     <div
       ref={panelRef}
-      data-arrow={arrowDir}
+      className="gk-soft-pop"
       style={{
-        ...panelStyle,
-        ...anchoredArrowStyle(pos.arrowLeft, arrowDir, PANEL_W - 32),
+        position: "fixed",
+        left: pos.left,
+        zIndex: 99999,
+        width: PANEL_W,
+        ...(pos.dropUp
+          ? { bottom: window.innerHeight - pos.top }
+          : { top: pos.top }),
+        ...(tint && { "--gk-pop-tint": tint }),
       }}
-      className={`rounded-2xl shadow-2xl border ring-1 ring-black/5 dark:ring-white/5 p-3 ${
-        dark ? "bg-gray-900 border-gray-700/50" : "bg-white border-gray-100/80"
-      }`}
     >
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 48px)", gap: "12px" }}>
+      <LogoGrid
+        logos={logos}
+        selectedSrc={selectedSrc}
+        onPick={(logo) => { onPickExisting?.(logo); onClose?.(); }}
+        onUpload={() => { onUploadNew?.(); onClose?.(); }}
+        onDelete={onDeleteLogo}
+      />
+    </div>,
+    document.body
+  );
+}
+
+/** The library's logos and the upload tile, in the logo picker above and in
+ *  the attach menu's logo view. */
+export function LogoGrid({ logos, selectedSrc, onPick, onUpload, onDelete }) {
+  return (
+    <>
+      <div className="gk-logo-grid">
         {logos.map((logo) => {
           const isSelected = selectedSrc && logo.src === selectedSrc;
           return (
-            <div key={logo.id || logo.src} className="relative group/tile w-12 h-12">
+            <div key={logo.id || logo.src} className="gk-logo-cell">
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onPickExisting?.(logo);
-                  onClose?.();
+                  onPick(logo);
                 }}
                 aria-label={logo.name || t("noteIcon")}
+                aria-pressed={!!isSelected}
                 data-tooltip={logo.name || t("noteIcon")}
-                className={`w-12 h-12 rounded-xl transition-transform active:scale-95 hover:scale-110 focus:outline-none flex items-center justify-center overflow-hidden ${
-                  dark ? "bg-white/5 hover:bg-white/10" : "bg-gray-100 hover:bg-gray-200"
-                } ${
-                  isSelected
-                    ? "ring-[3px] ring-indigo-500 ring-offset-2 dark:ring-offset-gray-900"
-                    : ""
-                }`}
+                className={`gk-logo-tile${isSelected ? " gk-logo-tile--on" : ""}`}
               >
-                <img
-                  src={logo.src}
-                  alt={logo.name || ""}
-                  className="w-full h-full"
-                  style={{ objectFit: "contain" }}
-                  draggable={false}
-                />
+                <img src={logo.src} alt={logo.name || ""} draggable={false} />
               </button>
-              {onDeleteLogo && (
+              {onDelete && (
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onDeleteLogo(logo.id);
+                    onDelete(logo.id);
                   }}
                   aria-label={t("deleteLogo")}
                   data-tooltip={t("deleteLogo")}
-                  className={`absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center text-white opacity-0 group-hover/tile:opacity-100 transition-opacity shadow-sm ${
-                    dark ? "bg-red-500 hover:bg-red-400" : "bg-red-500 hover:bg-red-600"
-                  }`}
+                  className="gk-logo-del"
                 >
-                  <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M6 6l12 12" />
                     <path d="M6 18L18 6" />
                   </svg>
@@ -111,23 +103,18 @@ export default function LogoPickerPopover({
           );
         })}
 
-        {/* Upload tile — always last, dashed border to read as "add new" */}
+        {/* Upload tile, always last: dashed, it reads as "add new". */}
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            onUploadNew?.();
-            onClose?.();
+            onUpload();
           }}
           aria-label={t("addLogo")}
           data-tooltip={t("addLogo")}
-          className={`w-12 h-12 rounded-xl transition-transform active:scale-95 hover:scale-110 focus:outline-none flex items-center justify-center border-2 border-dashed ${
-            dark
-              ? "border-gray-500 text-gray-400 hover:border-indigo-400 hover:text-indigo-300"
-              : "border-gray-300 text-gray-400 hover:border-indigo-500 hover:text-indigo-600"
-          }`}
+          className="gk-logo-tile gk-logo-add"
         >
-          <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M15 8h.01" />
             <path d="M20.964 12.806a9 9 0 0 0 -8.964 -9.806a9 9 0 0 0 -9 9a9 9 0 0 0 9.397 8.991" />
             <path d="M4 15l4 -4c.928 -.893 2.072 -.893 3 0l4 4" />
@@ -138,12 +125,7 @@ export default function LogoPickerPopover({
         </button>
       </div>
 
-      {logos.length === 0 && (
-        <div className={`text-xs text-center mt-3 ${dark ? "text-gray-400" : "text-gray-500"}`}>
-          {t("noLogosYet")}
-        </div>
-      )}
-    </div>,
-    document.body
+      {logos.length === 0 && <div className="gk-logo-empty">{t("noLogosYet")}</div>}
+    </>
   );
 }

@@ -1,6 +1,8 @@
 import { api } from "../utils/api.js";
 import { uid } from "../utils/ids.js";
-import { sanitizeFilename, downloadText, saveBlobViaLink } from "../utils/files.js";
+import { sanitizeFilename, downloadText, triggerBlobDownload } from "../utils/files.js";
+import { getAllNotes } from "../sync/localDb.js";
+import { getContentImages } from "../utils/noteIcon.js";
 import { t } from "../i18n";
 import { localizeServerError } from "../utils/serverErrors.js";
 import {
@@ -9,6 +11,11 @@ import {
   serializeRichContent,
 } from "../utils/richText.js";
 import { GKEEP_IMAGE_EXT, expandGkeepZips, keepNoteFromJson } from "../utils/googleKeepImport.js";
+import { isZip, readZipEntries, zipEntryBlob } from "../utils/zipReader.js";
+import { saveFromLink, sendFile, setAttachmentThumb } from "../utils/attachments.js";
+
+const NOTES_ENTRY = "notes.json";
+const SEND_ATTEMPTS = 3;
 
 // Normalise any inbound text note `content` (plain string, Markdown, or
 // already-rich envelope) into our current rich-JSON envelope string. Keeps
@@ -66,30 +73,93 @@ function buildImportMessage(result, attempted, successKey) {
   return `${withUpdated} ${t("importRejected").replace("{rejected}", String(rejectedSafe))}`;
 }
 
+// One file of a backup archive, onto the note the server planned it for.
+// A cut connection resumes where the server got to; a refusal (too large,
+// attachments off) does not get better by trying again.
+async function sendArchivedFile(archive, entries, file) {
+  const entry = entries.get(file.path);
+  if (!entry || entry.size !== file.size) return false;
+  const blob = await zipEntryBlob(archive, entry);
+  const session = {};
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await sendFile({ noteId: file.noteId, id: file.id, blob, name: file.name, mime: file.mime, session });
+      break;
+    } catch (e) {
+      if (e?.status !== 0 || attempt >= SEND_ATTEMPTS) return false;
+    }
+  }
+  if (file.thumb) await setAttachmentThumb(file.noteId, file.id, file.thumb).catch(() => {});
+  return true;
+}
+
 /**
  * Hook encapsulating import/export actions and secret key download.
  * Purely mechanical extraction from App — same flows, same behavior.
  */
-export default function useImportExport(token, { currentUser, loadNotes }) {
-  const triggerJSONDownload = (filename, jsonText) => {
-    const blob = new Blob([jsonText], {
+export default function useImportExport(token, { currentUser, sessionId, loadNotes, showToast, dismissNotification }) {
+  const triggerJSONDownload = (filename, payload) => {
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: "application/json;charset=utf-8",
     });
-    saveBlobViaLink(filename, blob);
+    return triggerBlobDownload(filename, blob, { chooseLocation: true });
   };
 
-  const exportAll = async () => {
+  // The server out of reach: the notes kept on this device, in the server's
+  // own export format (its JSON file, which the import reads back). Only
+  // what the server would export (the user's own notes, neither archived
+  // nor in the trash), without the attached files, which stay on the server.
+  const exportFromDevice = async (base) => {
+    const userId = currentUser?.id;
+    const notes = (await getAllNotes(userId, sessionId, "active"))
+      .filter((n) => n.user_id == null || String(n.user_id) === String(userId));
+    if (!notes.length) throw new Error(t("exportFailed"));
+    await triggerJSONDownload(`${base}.json`, {
+      app: "glass-keep",
+      version: 1,
+      user: currentUser?.email,
+      exportedAt: new Date().toISOString(),
+      notes: notes.map((n) => ({
+        id: n.id,
+        type: n.type,
+        title: n.title,
+        content: n.content,
+        items: Array.isArray(n.items) ? n.items : [],
+        tags: Array.isArray(n.tags) ? n.tags : [],
+        images: getContentImages(n.images),
+        icon: n.icon ?? null,
+        color: n.color,
+        pinned: !!n.pinned,
+        position: n.position,
+        timestamp: n.timestamp,
+      })),
+    });
+    alert(t("exportFromDeviceDone", { count: notes.length }));
+  };
+
+  // With the attachments, the server builds a ZIP archive that the browser
+  // or the app's download manager saves straight to the disk.
+  const exportAll = async ({ withAttachments = true } = {}) => {
+    const ts = new Date().toISOString().replace(/[:.]/g, "-");
+    const base = sanitizeFilename(`glass-keep-notes-${currentUser?.email || "user"}-${ts}`);
     try {
+      if (withAttachments) {
+        const { url } = await api("/notes/export/link", { method: "POST", token });
+        saveFromLink(new URL(url, window.location.origin).href, `${base}.zip`, "application/zip", { chooseLocation: true });
+        return;
+      }
       const payload = await api("/notes/export", { token });
-      const json = JSON.stringify(payload, null, 2);
-      const ts = new Date().toISOString().replace(/[:.]/g, "-");
-      const fname =
-        sanitizeFilename(
-          `glass-keep-notes-${currentUser?.email || "user"}-${ts}`,
-        ) + ".json";
-      triggerJSONDownload(fname, json);
+      await triggerJSONDownload(`${base}.json`, payload);
     } catch (e) {
-      alert(localizeServerError(e.message, "exportFailed"));
+      if (!e?.isNetworkError) {
+        alert(localizeServerError(e.message, "exportFailed"));
+        return;
+      }
+      try {
+        await exportFromDevice(base);
+      } catch {
+        alert(t("exportFailed"));
+      }
     }
   };
 
@@ -97,7 +167,22 @@ export default function useImportExport(token, { currentUser, loadNotes }) {
     try {
       if (!fileList || !fileList.length) return;
       const file = fileList[0];
-      const text = await file.text();
+      const archive = (await isZip(file)) ? file : null;
+      let entries = null;
+      let text;
+      if (archive) {
+        try {
+          entries = await readZipEntries(archive);
+          const notesEntry = entries.get(NOTES_ENTRY);
+          if (!notesEntry) throw new Error("No notes in the archive");
+          text = await (await zipEntryBlob(archive, notesEntry)).text();
+        } catch {
+          alert(t("importInvalidArchive"));
+          return;
+        }
+      } else {
+        text = await file.text();
+      }
       // A truncated file or one that was never a GlassKeep export throws
       // here with a browser-native message ("Unexpected non-whitespace
       // character..."), meant for a developer console, not the person who
@@ -123,17 +208,45 @@ export default function useImportExport(token, { currentUser, loadNotes }) {
       // Upgrade text-note content to the rich-JSON envelope so older JSON
       // exports (which store Markdown strings) come in as first-class rich
       // notes — no legacy branch needed for imported data.
+      // The text as the file has it goes along (sourceContent): the server
+      // recognises by it a note already there, never converted.
       const upgraded = notesArr.map((n) => {
         if (!n || n.type !== "text") return n;
-        return { ...n, content: ensureRichContent(n.content) };
+        const content = ensureRichContent(n.content);
+        return content === n.content ? n : { ...n, content, sourceContent: n.content ?? "" };
+      });
+      // A plain JSON file names files it does not carry.
+      const notesToSend = archive ? upgraded : upgraded.map((n) => {
+        if (!n?.attachments) return n;
+        const { attachments: _files, ...rest } = n;
+        return rest;
       });
       const result = await api("/notes/import", {
         method: "POST",
         token,
-        body: { notes: upgraded },
+        body: { notes: notesToSend },
       });
       await loadNotes();
-      alert(buildImportMessage(result, notesArr.length, "importedNotesSuccessfully"));
+      const message = buildImportMessage(result, notesArr.length, "importedNotesSuccessfully");
+      const files = archive && Array.isArray(result?.files) ? result.files : [];
+      if (!files.length) {
+        alert(message);
+        return;
+      }
+      const progress = showToast?.(t("importingAttachments", { count: files.length }), "info", null);
+      let failed = 0;
+      try {
+        for (const f of files) {
+          if (!(await sendArchivedFile(archive, entries, f).catch(() => false))) failed++;
+        }
+      } finally {
+        if (progress) dismissNotification?.(progress);
+      }
+      const sent = files.length - failed;
+      const filesLine = failed
+        ? t("importAttachmentsPartial", { sent, failed })
+        : t("importAttachmentsDone", { count: sent });
+      alert(`${message} ${filesLine}`);
     } catch (e) {
       alert(localizeServerError(e.message, "importFailed"));
     }

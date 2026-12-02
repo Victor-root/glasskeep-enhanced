@@ -7,11 +7,37 @@ const NOTES_STORE = "notes"; // legacy (v1-v3), kept for migration compatibility
 const SESSION_NOTES_STORE = "sessionNotes"; // v4+: session-scoped note cache
 const QUEUE_STORE = "syncQueue";
 
-let dbPromise = null;
+// Files waiting to be uploaded have a database of their own: a new store
+// in this one would raise its version, and an older release, after a
+// rollback, could no longer open the notes cache.
+const UPLOADS_DB_NAME = "glasskeep-uploads";
+const UPLOADS_STORE = "attachmentUploads";
 
-function openDb() {
-  if (dbPromise) return dbPromise;
-  dbPromise = new Promise((resolve, reject) => {
+// One shared connection per database. The browser can close it on its own
+// (after the computer sleeps, for one): every call then failed until the
+// page was reloaded, which left the app offline. A closed connection is
+// dropped, and the next call opens a new one.
+function sharedConnection(open) {
+  let promise = null;
+  let connected = null;
+  const connect = () => {
+    promise ??= open().then((db) => {
+      connected = db;
+      db.onclose = () => connect.drop(db);
+      return db;
+    });
+    return promise;
+  };
+  connect.drop = (db) => {
+    if (db !== connected) return;
+    connected = null;
+    promise = null;
+  };
+  return connect;
+}
+
+const openDb = sharedConnection(() =>
+  new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = (e) => {
       const db = e.target.result;
@@ -58,22 +84,82 @@ function openDb() {
       }
     };
     req.onsuccess = () => resolve(req.result);
+    req.onerror = () => {
+      // A later release left the cache at a higher version. Versions only
+      // ever add stores, so it still holds every store this one uses.
+      if (req.error?.name !== "VersionError") { reject(req.error); return; }
+      const current = indexedDB.open(DB_NAME);
+      current.onsuccess = () => resolve(current.result);
+      current.onerror = () => reject(current.error);
+    };
+  }),
+);
+
+const openUploadsDb = sharedConnection(() =>
+  new Promise((resolve, reject) => {
+    const req = indexedDB.open(UPLOADS_DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const us = req.result.createObjectStore(UPLOADS_STORE, { keyPath: "id" });
+      us.createIndex("userId", "userId", { unique: false });
+    };
+    req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
-  });
-  return dbPromise;
+  }),
+);
+
+// A connection the browser is closing refuses new transactions before its
+// close event arrives: that one is dropped and the transaction retried once
+// on a new connection.
+async function transaction(storeName, mode = "readonly", open = openDb) {
+  const db = await open();
+  try {
+    return db.transaction(storeName, mode);
+  } catch (err) {
+    if (err?.name !== "InvalidStateError") throw err;
+    open.drop(db);
+    return (await open()).transaction(storeName, mode);
+  }
 }
 
-function tx(storeName, mode = "readonly") {
-  return openDb().then((db) => {
-    const t = db.transaction(storeName, mode);
-    return t.objectStore(storeName);
-  });
+function tx(storeName, mode = "readonly", open = openDb) {
+  return transaction(storeName, mode, open).then((t) => t.objectStore(storeName));
 }
 
 // ─── Helpers ───
 
 function makeCacheKey(userId, sessionId, noteId) {
   return `${userId}:${sessionId}:${noteId}`;
+}
+
+// ─── Attachment uploads ───
+// A file picked while offline, or an upload the app did not get to finish,
+// keeps its bytes here until the server has them.
+
+export async function putUpload(upload) {
+  const store = await tx(UPLOADS_STORE, "readwrite", openUploadsDb);
+  return new Promise((resolve, reject) => {
+    const req = store.put(upload);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function deleteUpload(id) {
+  const store = await tx(UPLOADS_STORE, "readwrite", openUploadsDb);
+  return new Promise((resolve, reject) => {
+    const req = store.delete(id);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function getUploads(userId) {
+  const store = await tx(UPLOADS_STORE, "readonly", openUploadsDb);
+  return new Promise((resolve, reject) => {
+    const req = store.index("userId").getAll(userId);
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
 }
 
 // ─── Notes Store (session-scoped) ───
@@ -128,8 +214,7 @@ export async function patchNote(noteId, fields, userId, sessionId) {
 }
 
 export async function putNotes(notes, userId, sessionId) {
-  const db = await openDb();
-  const t = db.transaction(SESSION_NOTES_STORE, "readwrite");
+  const t = await transaction(SESSION_NOTES_STORE, "readwrite");
   const store = t.objectStore(SESSION_NOTES_STORE);
   for (const note of notes) {
     const cacheKey = makeCacheKey(userId, sessionId, String(note.id));
@@ -153,8 +238,7 @@ export async function deleteNote(noteId, userId, sessionId) {
 
 // Deletes every record of `storeName` whose `indexName` key is `key`.
 async function deleteByIndex(storeName, indexName, key) {
-  const db = await openDb();
-  const t = db.transaction(storeName, "readwrite");
+  const t = await transaction(storeName, "readwrite");
   const store = t.objectStore(storeName);
   const idx = store.index(indexName);
   const req = idx.openCursor(IDBKeyRange.only(key));
@@ -235,8 +319,7 @@ export async function getPendingQueue(userId) {
 }
 
 export async function updateQueueItem(queueId, updates) {
-  const db = await openDb();
-  const t = db.transaction(QUEUE_STORE, "readwrite");
+  const t = await transaction(QUEUE_STORE, "readwrite");
   const store = t.objectStore(QUEUE_STORE);
   return new Promise((resolve, reject) => {
     const getReq = store.get(queueId);
@@ -318,8 +401,7 @@ export async function collapseQueue(userId) {
       }
     }
 
-    const db = await openDb();
-    const t = db.transaction(QUEUE_STORE, "readwrite");
+    const t = await transaction(QUEUE_STORE, "readwrite");
     const store = t.objectStore(QUEUE_STORE);
     for (const id of toRemove) {
       store.delete(id);
@@ -378,8 +460,7 @@ export async function hasQueuedCreate(noteId, userId) {
  * so stale mutations don't retry and generate 403/404 noise.
  */
 export async function purgeQueueForNote(noteId, userId) {
-  const db = await openDb();
-  const t = db.transaction(QUEUE_STORE, "readwrite");
+  const t = await transaction(QUEUE_STORE, "readwrite");
   const store = t.objectStore(QUEUE_STORE);
   const req = store.index("noteId").openCursor(IDBKeyRange.only(noteId));
   req.onsuccess = (e) => {

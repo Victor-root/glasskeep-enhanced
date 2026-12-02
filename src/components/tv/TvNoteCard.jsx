@@ -2,7 +2,7 @@ import React, { memo, useMemo } from "react";
 import { t } from "../../i18n";
 import { bgFor, solid } from "../../utils/colors.js";
 import { renderSafeMarkdown } from "../../utils/markdown.jsx";
-import { isRichContent, contentToHTML } from "../../utils/richText.js";
+import { isRichContent, contentToHTMLPreview } from "../../utils/richText.js";
 import { getContentImages } from "../../utils/noteIcon.js";
 import { Image as ImageLucide, Mic, Pencil, CheckSquare } from "lucide-react";
 import { countItems, countChecked, isItem } from "../../utils/checklist.js";
@@ -10,6 +10,7 @@ import { parseAudioContent } from "../../utils/audioNote.js";
 import DrawingPreview from "../common/DrawingPreview.jsx";
 import { drawingHasStrokes } from "../../utils/drawingContent.js";
 import { isColorDark } from "./tvNoteColors.js";
+import TvButton from "./TvButton.jsx";
 
 // Closed note card for TV. Renders into the dark 10-foot palette and
 // is wrapped in React.memo so an unrelated parent rerender (clock tick,
@@ -17,12 +18,15 @@ import { isColorDark } from "./tvNoteColors.js";
 // hardware where each card costs ~3ms to first-paint.
 
 const PREVIEW_MAX_CHARS = 360;
+// A card shows the start of a note: converting the rest only to clip it
+// costs on every long note. Enough blocks to fill a page view card.
+const PREVIEW_MAX_BLOCKS = 12;
 
 function buildPreviewHtml(n) {
   if (n.type === "text") {
     const raw = n.content || "";
     if (!raw) return "";
-    if (isRichContent(raw)) return contentToHTML(raw);
+    if (isRichContent(raw)) return contentToHTMLPreview(raw, PREVIEW_MAX_BLOCKS);
     const sliced = raw.length > PREVIEW_MAX_CHARS
       ? raw.slice(0, PREVIEW_MAX_CHARS).trimEnd() + "…"
       : raw;
@@ -33,21 +37,34 @@ function buildPreviewHtml(n) {
       const parsed = typeof n.content === "string" ? JSON.parse(n.content) : n.content;
       const txt = parsed?.text || "";
       if (!txt) return "";
-      return isRichContent(txt) ? contentToHTML(txt) : renderSafeMarkdown(txt);
+      return isRichContent(txt) ? contentToHTMLPreview(txt, PREVIEW_MAX_BLOCKS) : renderSafeMarkdown(txt);
     } catch { return ""; }
   }
   return "";
 }
 
-function TvNoteCardImpl({ note, variant = "grid", onActivate }) {
+// The preview of a note, built once per version of it: the grid is
+// mounted again on every switch from the page view, and the HTML
+// conversion with its sanitising is the costliest part of a card.
+const previewCache = new WeakMap();
+function previewHtmlFor(note) {
+  let html = previewCache.get(note);
+  if (html === undefined) {
+    html = buildPreviewHtml(note);
+    previewCache.set(note, html);
+  }
+  return html;
+}
+
+function TvNoteCardImpl({ note, variant = "grid", dark = true, onActivate }) {
   const isCarousel = variant === "carousel";
 
-  const bg = bgFor(note.color, true);
+  const bg = bgFor(note.color, dark);
   const isDark = isColorDark(bg);
 
   const imgs = useMemo(() => getContentImages(note.images), [note.images]);
   const icon = note.icon || null;
-  const previewHtml = useMemo(() => buildPreviewHtml(note), [note]);
+  const previewHtml = previewHtmlFor(note);
   const isChecklist = note.type === "checklist";
   const isDraw = note.type === "draw";
   const isAudio = note.type === "audio";
@@ -61,7 +78,9 @@ function TvNoteCardImpl({ note, variant = "grid", onActivate }) {
     if (!isChecklist) return null;
     const total = countItems(note.items);
     const done = countChecked(note.items);
-    const limit = isCarousel ? 3 : 5;
+    // A page card has room for many more items than a grid card: the
+    // card clips whatever doesn't fit.
+    const limit = isCarousel ? 12 : 5;
     const unchecked = (note.items || [])
       .filter(it => isItem(it) && !it.done)
       .slice(0, limit);
@@ -81,8 +100,7 @@ function TvNoteCardImpl({ note, variant = "grid", onActivate }) {
   };
 
   return (
-    <button
-      type="button"
+    <TvButton
       className={`tv-card tv-focusable ${isDark ? "tv-card--dark" : ""}`}
       style={{ background: solid(bg) }}
       onClick={handleActivate}
@@ -223,7 +241,7 @@ function TvNoteCardImpl({ note, variant = "grid", onActivate }) {
           </span>
         )}
       </div>
-    </button>
+    </TvButton>
   );
 }
 

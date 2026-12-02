@@ -1,5 +1,15 @@
 package com.glasskeep.app.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +23,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +70,7 @@ private val TvAccent = Color(0xFFa78bfa) // violet-400: focus / accent
 // behaviour, but rendered with the dark-violet glass theme that
 // matches the in-app TvLogin React component. No floating cards
 // decoration here: keeps the layout calm at 10-foot distance.
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TvSetupScreen(
     url: String,
@@ -53,6 +80,37 @@ internal fun TvSetupScreen(
     loading: Boolean,
     onConnect: () -> Unit,
 ) {
+    // The remote lands where there is something to do: the empty field to
+    // type the address, or Connect when the address is already there.
+    val fieldFocus = remember { FocusRequester() }
+    val connectFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        (if (url.isBlank()) fieldFocus else connectFocus).requestFocus()
+    }
+    // The field stays closed while the remote passes over it: the keyboard
+    // opens on OK only. A one-line field has no line to move to: Up and
+    // Down leave it.
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    var typing by remember { mutableStateOf(false) }
+    LaunchedEffect(typing) { if (typing) keyboard?.show() }
+    val fieldKeys = Modifier
+        .onFocusChanged { if (!it.isFocused) typing = false }
+        .onPreviewKeyEvent {
+            if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            when (it.key) {
+                Key.DirectionCenter, Key.Enter -> if (typing) false else { typing = true; true }
+                Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
+                Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
+                else -> false
+            }
+        }
+    // The TV keyboard floats over the bottom half of the screen and tells
+    // the app it is open, never how tall it is: no inset to resize to.
+    // While it is open the screen keeps only the field and Connect, at
+    // the top, above it.
+    val keyboardOpen = WindowInsets.isImeVisible
+    val verticalBias by animateFloatAsState(if (keyboardOpen) -1f else 0f, label = "setupBias")
     val brandBrush = Brush.horizontalGradient(listOf(TvTitleStart, TvTitleEnd))
     val bgBrush = Brush.radialGradient(
         colors = listOf(TvBgTop, TvBgMid, TvBgBottom),
@@ -63,8 +121,9 @@ internal fun TvSetupScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(bgBrush),
-        contentAlignment = Alignment.Center
+            .background(bgBrush)
+            .padding(vertical = 16.dp),
+        contentAlignment = BiasAlignment(0f, verticalBias)
     ) {
         Column(
             modifier = Modifier
@@ -73,30 +132,38 @@ internal fun TvSetupScreen(
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            GlassKeepLogo(size = 84.dp, cornerRadius = 20.dp, elevation = 12.dp)
+            AnimatedVisibility(
+                visible = !keyboardOpen,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    GlassKeepLogo(size = 84.dp, cornerRadius = 20.dp, elevation = 12.dp)
 
-            Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-            // TextStyle.brush (Compose 1.4+) fills the glyphs with the
-            // gradient: same effect the web brand uses.
-            Text(
-                text = "GlassKeep TV",
-                style = TextStyle(
-                    brush = brandBrush,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            )
+                    // TextStyle.brush (Compose 1.4+) fills the glyphs with the
+                    // gradient: same effect the web brand uses.
+                    Text(
+                        text = "GlassKeep TV",
+                        style = TextStyle(
+                            brush = brandBrush,
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    )
 
-            Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
-            Text(
-                text = stringResource(R.string.setup_subtitle),
-                fontSize = 13.sp,
-                color = TvSubtextColor
-            )
+                    Text(
+                        text = stringResource(R.string.setup_subtitle),
+                        fontSize = 13.sp,
+                        color = TvSubtextColor
+                    )
 
-            Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(18.dp))
+                }
+            }
 
             Column(
                 modifier = Modifier
@@ -116,11 +183,20 @@ internal fun TvSetupScreen(
                     borderColor = TvCardBorder,
                     subtextColor = TvSubtextColor,
                     errorColor = Color(0xFFfca5a5),
+                    modifier = Modifier.focusRequester(fieldFocus).then(fieldKeys),
+                    readOnly = !typing,
                 )
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                ConnectButton(loading = loading, onClick = onConnect, height = 52.dp)
+                ConnectButton(
+                    loading = loading,
+                    onClick = onConnect,
+                    height = 52.dp,
+                    modifier = Modifier.focusRequester(connectFocus),
+                    // This screen stays dark whatever the system theme.
+                    ringColor = Color.White,
+                )
             }
         }
     }

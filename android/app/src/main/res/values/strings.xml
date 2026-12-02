@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">GlassKeep</string>
+    <string name="app_name" translatable="false">GlassKeep</string>
     <string name="setup_subtitle">Connect to your server</string>
     <string name="setup_label">Server address</string>
     <string name="setup_placeholder">https://your-server.com</string>
@@ -12,6 +12,7 @@
     <string name="error_invalid_url">URL must start with http:// or https://</string>
     <string name="error_not_glasskeep">This server is not a GlassKeep instance</string>
     <string name="error_unreachable">Server unreachable</string>
+    <string name="error_saved_server_silent">The server does not answer at this address. Check your connection, or enter the address that works from where you are.</string>
     <string name="connecting">Connecting…</string>
     <string name="dialog_change_server">Change server</string>
     <string name="dialog_change_message">Go back to setup screen?</string>
@@ -64,4 +65,15 @@
     <string name="welcome_install_desc">GlassKeep isn\'t on the Play Store, so Android needs your permission to install the updated APK we download for you.</string>
     <string name="welcome_battery_title">Battery optimization (optional)</string>
     <string name="welcome_battery_desc">So your reminders fire on time even when the app is fully closed, allow GlassKeep to ignore battery optimization. Without it, Android may delay or block reminders in the background. It\'s optional — you can decline, and reminders will still work most of the time.</string>
+    <string name="attachment_opening">Opening the file…</string>
+    <string name="attachment_open_failed">Could not open this file.</string>
+    <string name="attachment_no_app">No app on this phone can open this file.</string>
+    <string name="cert_unknown_title">Unrecognised certificate</string>
+    <string name="cert_unknown_message">Android does not recognise this server\'s certificate, as happens with a self-signed one. Only trust it if it is your server\'s: its fingerprint below must be the one the server shows.\n\nSHA-256:\n%1$s</string>
+    <string name="cert_trust">Trust it</string>
+    <string name="welcome_mic_desc_tv">Record audio notes from the app.</string>
+    <string name="welcome_camera_desc_tv">Scan the QR code that signs you in on another device.</string>
+    <string name="welcome_notif_desc_tv">Hear about new versions of the app.</string>
+    <string name="welcome_battery_desc_tv">Reminders on time, even with the app closed.</string>
+    <string name="welcome_install_desc_tv">Install the updates the app downloads for you.</string>
 </resources>

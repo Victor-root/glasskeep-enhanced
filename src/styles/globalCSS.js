@@ -6,6 +6,7 @@ import { shellCSS } from "./global/shell.js";
 import { notesCSS } from "./global/notes.js";
 import { modalButtonsCSS } from "./global/modalButtons.js";
 import { modalFooterCSS } from "./global/modalFooter.js";
+import { attachmentsCSS } from "./global/attachments.js";
 import { codeAndLinksCSS } from "./global/codeAndLinks.js";
 import { scrollbarsCSS } from "./global/scrollbars.js";
 import { modalAnimationsCSS } from "./global/modalAnimations.js";
@@ -19,6 +20,7 @@ import { aiPanelCSS } from "./global/aiPanel.js";
 import { notificationsCSS } from "./global/notifications.js";
 import { notificationCenterCSS } from "./global/notificationCenter.js";
 import { themedAccentsCSS } from "./global/themedAccents.js";
+import { footerPopoversCSS } from "./global/footerPopovers.js";
 import { headerCSS } from "./global/header.js";
 
 export const globalCSS = [
@@ -27,6 +29,7 @@ export const globalCSS = [
   notesCSS,
   modalButtonsCSS,
   modalFooterCSS,
+  attachmentsCSS,
   codeAndLinksCSS,
   scrollbarsCSS,
   modalAnimationsCSS,
@@ -40,5 +43,6 @@ export const globalCSS = [
   notificationsCSS,
   notificationCenterCSS,
   themedAccentsCSS,
+  footerPopoversCSS,
   headerCSS,
 ].join("");

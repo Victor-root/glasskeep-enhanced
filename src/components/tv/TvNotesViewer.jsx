@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState, useCallback, useRef } from "react";
-import Masonry from "react-masonry-css";
 import { t } from "../../i18n";
 import TvNoteCard from "./TvNoteCard.jsx";
 import TvNoteDetail from "./TvNoteDetail.jsx";
@@ -12,13 +11,18 @@ import useViewportWidth from "./useViewportWidth.js";
 import { partitionNotes, pickColumnCount } from "./tvNotesList.js";
 import { loadPref, savePref } from "./tvPrefs.js";
 import { Menu, LayoutGrid, Rows3, Sun, Moon } from "lucide-react";
+import TvButton from "./TvButton.jsx";
+
+// Cards per chunk of a grid column, skipped by the WebView while out of
+// view. Few enough chunks for a focus to stay cheap, small enough for the
+// rail opening to lay out only what is on screen.
+const GRID_CHUNK = 8;
 
 // TV-mode "home" screen.
 //
 // Two layouts:
-//   - "grid": real Pinterest-style masonry (react-masonry-css). Cards
-//     keep their natural height and stack without horizontal gaps,
-//     exactly like the phone and desktop views.
+//   - "grid": Pinterest-style masonry. Cards keep their natural height
+//     and stack in columns, dealt in turn like a hand of cards.
 //   - "carousel": single row, horizontal scroll-snap. Cards are roughly
 //     twice the grid size; 2-3 fit on screen and you flick between them.
 //
@@ -68,6 +72,20 @@ export default function TvNotesViewer({
 
   const visible = useMemo(() => partitionNotes(notes, filter), [notes, filter]);
   const colCount = useMemo(() => pickColumnCount(width), [width]);
+  // The grid's columns, dealt here once per change of notes or width. A
+  // masonry component that measured the window after every update made
+  // the WebView lay the whole grid out again each time: half a second on
+  // a TV box whenever the rail opened or the view changed. Each column is
+  // cut in chunks the WebView skips while out of view (see layout.js).
+  const gridColumns = useMemo(() => {
+    const cols = Array.from({ length: colCount }, () => []);
+    visible.forEach((n, i) => cols[i % colCount].push(n));
+    return cols.map((col) => {
+      const chunks = [];
+      for (let i = 0; i < col.length; i += GRID_CHUNK) chunks.push(col.slice(i, i + GRID_CHUNK));
+      return chunks;
+    });
+  }, [visible, colCount]);
 
   // Pager derived state. Clamp the page index when the visible list
   // shrinks (filter changed, notes deleted from another device).
@@ -184,8 +202,13 @@ export default function TvNotesViewer({
   useSpatialFocus({
     enabled: true,
     onBack: () => {
-      if (openNote) { closeDetail(); return; }
-      if (sidebarVisible) setSidebarVisible(false);
+      if (openNote) { closeDetail(); return true; }
+      if (sidebarVisible) {
+        moveFocusOutOfRail();
+        setSidebarVisible(false);
+        return true;
+      }
+      return false;
     },
     onEdgeReached: (direction, anchor) => {
       // Left at the leftmost card → pop the rail open.
@@ -203,6 +226,13 @@ export default function TvNotesViewer({
     },
   });
 
+  // A focus left inside the closing rail would be lost: it goes to the
+  // notes.
+  function moveFocusOutOfRail() {
+    if (!document.activeElement?.closest?.(".tv-sidebar")) return;
+    requestAnimationFrame(() => requestTvFocus(document.querySelector(".tv-notes-scroll .tv-focusable")));
+  }
+
   // Hamburger / MENU-key toggle updates BOTH the current state and
   // the stored preference (so the next launch lands on the user's
   // last explicit choice). We deliberately do NOT move focus when the
@@ -214,13 +244,14 @@ export default function TvNotesViewer({
   // below) still focuses the rail's first item because the user is
   // actively navigating *into* it.
   const toggleSidebar = useCallback(() => {
+    if (sidebarVisible) moveFocusOutOfRail();
     setSidebarVisible((v) => {
       const next = !v;
       savePref(STORAGE_SIDEBAR, next ? "open" : "closed");
       sidebarPrefHiddenRef.current = !next;
       return next;
     });
-  }, []);
+  }, [sidebarVisible]);
 
   // Left-edge: reveal the sidebar (without touching the preference)
   // and drop focus on its first focusable so the user can browse it.
@@ -259,30 +290,27 @@ export default function TvNotesViewer({
   return (
     <div className="tv-screen">
       <header className="tv-header">
-        <button
-          type="button"
+        <TvButton
           className="tv-header__hamburger tv-focusable tv-focusable--flat"
           aria-label={t("toggleSidebar") || "Toggle sidebar"}
           onClick={toggleSidebar}
         >
           <Menu size={18} />
-        </button>
-        <button
-          type="button"
+        </TvButton>
+        <TvButton
           className="tv-header__viewtoggle tv-focusable tv-focusable--flat"
           aria-label={t("toggleView") || "Toggle view"}
           onClick={toggleView}
         >
           {viewMode === "grid" ? <Rows3 size={18} /> : <LayoutGrid size={18} />}
-        </button>
-        <button
-          type="button"
+        </TvButton>
+        <TvButton
           className="tv-header__themetoggle tv-focusable tv-focusable--flat"
           aria-label={t("toggleTheme") || "Toggle theme"}
           onClick={toggleTheme}
         >
           {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
-        </button>
+        </TvButton>
         <img
           src="/favicon-32x32.png"
           srcSet="/pwa-192.png 2x, /pwa-512.png 3x"
@@ -332,23 +360,28 @@ export default function TvNotesViewer({
               slice={pagerSlice}
               hasPrev={pagerPage > 0}
               hasNext={pagerPage < pagerTotalPages - 1}
+              dark={theme === "dark"}
               onActivate={openDetail}
             />
           ) : (
-            <Masonry
-              breakpointCols={colCount}
-              className="tv-masonry"
-              columnClassName="tv-masonry__col"
-            >
-              {visible.map((n) => (
-                <TvNoteCard key={n.id} note={n} variant="grid" onActivate={openDetail} />
+            <div className="tv-masonry">
+              {gridColumns.map((chunks, i) => (
+                <div key={i} className="tv-masonry__col" style={{ width: `${100 / colCount}%` }}>
+                  {chunks.map((chunk) => (
+                    <div key={chunk[0].id} className="tv-masonry__chunk">
+                      {chunk.map((n) => (
+                        <TvNoteCard key={n.id} note={n} variant="grid" dark={theme === "dark"} onActivate={openDetail} />
+                      ))}
+                    </div>
+                  ))}
+                </div>
               ))}
-            </Masonry>
+            </div>
           )}
         </main>
       </div>
 
-      {openNote && <TvNoteDetail note={openNote} />}
+      {openNote && <TvNoteDetail note={openNote} dark={theme === "dark"} />}
     </div>
   );
 }

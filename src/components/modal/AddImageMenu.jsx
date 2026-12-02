@@ -1,8 +1,10 @@
-import React from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import Popover from "../common/Popover.jsx";
 import Sheet, { SheetRow } from "../common/Sheet.jsx";
 import { t } from "../../i18n";
 import { LogoIcon } from "../../icons/index.jsx";
+import TI from "../../icons/editor/index.jsx";
+import { LogoGrid } from "./LogoPickerPopover.jsx";
 
 /**
  * Sub-menu opened when the user clicks the "Image" action in the modal
@@ -10,8 +12,10 @@ import { LogoIcon } from "../../icons/index.jsx";
  *   1. Add an image  → regular content image flow
  *   2. Add a logo    → note icon flow (compact visual identifier)
  *
- * A popover styled like the kebab menu in ModalFooter, or a bottom sheet
- * (`asSheet`, mobile layout) on `sheetBackground`.
+ * A popover of tiles tinted with the note's colour (`sheetBackground`), or
+ * a bottom sheet (`asSheet`, mobile layout) on that background. In the
+ * popover, the logo tile turns the same panel to the logo library (`logos`),
+ * with a way back.
  */
 export default function AddImageMenu({
   anchorRef,
@@ -22,8 +26,14 @@ export default function AddImageMenu({
   onAddImage,
   onAddIcon,
   onRemoveIcon,
+  onAddFiles,
   asSheet = false,
   sheetBackground,
+  logos = [],
+  selectedLogo,
+  onPickLogo,
+  onUploadLogo,
+  onDeleteLogo,
 }) {
   const items = [
     {
@@ -35,6 +45,7 @@ export default function AddImageMenu({
         </svg>
       ),
       label: t("addAnImage"),
+      shortLabel: t("image"),
       run: onAddImage,
     },
     {
@@ -43,7 +54,16 @@ export default function AddImageMenu({
       // Tabler · photo-circle-plus (circular outline)
       icon: <LogoIcon className="w-4 h-4 shrink-0" />,
       label: hasIcon ? t("replaceLogo") : t("addLogo"),
+      shortLabel: t("logo"),
       run: onAddIcon,
+    },
+    onAddFiles && {
+      key: "file",
+      color: dark ? "#fbbf24" : "#b45309",
+      icon: <TI.Paperclip className="tabler-icon w-4 h-4 shrink-0" />,
+      label: t("attachFile"),
+      shortLabel: t("file"),
+      run: onAddFiles,
     },
     hasIcon && {
       key: "removeLogo",
@@ -63,7 +83,7 @@ export default function AddImageMenu({
 
   if (asSheet) {
     return (
-      <Sheet open={open} onClose={onClose} title={t("image")} background={sheetBackground}>
+      <Sheet open={open} onClose={onClose} title={t(onAddFiles ? "attach" : "image")} background={sheetBackground}>
         {items.map((item) => (
           <SheetRow key={item.key} icon={item.icon} color={item.color} label={item.label} onClick={() => runItem(item)} />
         ))}
@@ -72,24 +92,100 @@ export default function AddImageMenu({
   }
 
   return (
-    <Popover anchorRef={anchorRef} open={open} onClose={onClose} showArrow>
-      <div
-        className={`min-w-[220px] border border-[var(--border-light)] rounded-lg shadow-lg overflow-hidden ${dark ? "text-gray-100" : "bg-white text-gray-800"}`}
-        style={{ backgroundColor: dark ? "#222222" : undefined }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {items.map((item) => (
-          <button
-            key={item.key}
-            className={`flex items-center gap-2 w-full text-left px-3 py-2 text-sm ${item.key === "removeLogo" ? "border-t border-[var(--border-light)] " : ""}${dark ? "hover:bg-white/10" : "hover:bg-gray-100"}`}
-            style={{ color: item.color }}
-            onClick={() => runItem(item)}
-          >
-            {item.icon}
-            <span>{item.label}</span>
-          </button>
-        ))}
-      </div>
+    <Popover anchorRef={anchorRef} open={open} onClose={onClose}>
+      <AttachPanel
+        items={items}
+        runItem={runItem}
+        tint={sheetBackground}
+        logos={logos}
+        selectedLogo={selectedLogo}
+        onPickLogo={(logo) => { onPickLogo(logo); onClose?.(); }}
+        onUploadLogo={() => { onUploadLogo(); onClose?.(); }}
+        onDeleteLogo={onDeleteLogo}
+      />
     </Popover>
+  );
+}
+
+/* The popover's two views: the menu and the logo library. The panel keeps the
+   menu's size in both, the library scrolling within it, and the view slides
+   in from the side it comes from. Mounted only while the popover is open, so
+   it reopens on the menu. */
+function AttachPanel({ items, runItem, tint, logos, selectedLogo, onPickLogo, onUploadLogo, onDeleteLogo }) {
+  const [view, setView] = useState("menu");
+  // How the view shown came in: none when the panel opens, "forward" or
+  // "back" once the user moved from one view to the other.
+  const [slide, setSlide] = useState(null);
+  // The menu's height, which the library view takes as well.
+  const [height, setHeight] = useState(null);
+  const viewRef = useRef(null);
+  useLayoutEffect(() => {
+    if (view !== "menu") return undefined;
+    const el = viewRef.current;
+    const observer = new ResizeObserver(() => setHeight(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [view]);
+
+  const tiles = items.filter((item) => item.shortLabel);
+  const rows = items.filter((item) => !item.shortLabel);
+  const width = tiles.length * 96 + 16;
+  const open = (next, direction) => { setSlide(direction); setView(next); };
+  const pick = (item) => (item.key === "logo" ? open("logos", "forward") : runItem(item));
+
+  return (
+    <div
+      className="gk-soft-pop gk-soft-pop--views"
+      style={{ width, height: height ?? undefined, "--gk-pop-tint": tint }}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div
+        ref={viewRef}
+        key={view}
+        className={`gk-pop-view gk-pop-view--${view}${slide ? ` gk-pop-view--${slide}` : ""}`}
+        style={{ width }}
+      >
+        {view === "logos" ? (
+          <>
+            <div className="gk-pop-view-head">
+              <button type="button" className="gk-pop-back" aria-label={t("back")} onClick={() => open("menu", "back")}>
+                <TI.ChevronLeft className="tabler-icon" />
+              </button>
+              {t("logo")}
+            </div>
+            <div className="gk-pop-view-scroll">
+              <LogoGrid
+                logos={logos}
+                selectedSrc={selectedLogo}
+                onPick={onPickLogo}
+                onUpload={onUploadLogo}
+                onDelete={onDeleteLogo}
+              />
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="gk-soft-tiles">
+              {tiles.map((item) => (
+                <button key={item.key} type="button" className="gk-soft-tile gk-soft-tile--lg" aria-label={item.label} onClick={() => pick(item)}>
+                  <span className="gk-soft-blob" style={{ color: item.color }}>{item.icon}</span>
+                  {item.shortLabel}
+                </button>
+              ))}
+            </div>
+            {rows.length > 0 && (
+              <div className="gk-soft-rows">
+                {rows.map((item) => (
+                  <button key={item.key} type="button" className="gk-soft-row" onClick={() => runItem(item)}>
+                    <span className="gk-soft-blob" style={{ color: item.color }}>{item.icon}</span>
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
   );
 }

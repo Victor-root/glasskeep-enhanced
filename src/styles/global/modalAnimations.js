@@ -2,6 +2,8 @@
 // enter / exit / mode-switch animations.
 // Part of the global stylesheet, assembled in order by ../globalCSS.js.
 
+import { NOTE_UNCOVER_MS } from "../../components/modal/noteModalLayout.js";
+
 export const modalAnimationsCSS = `
 /* clamp for text preview */
 .line-clamp-6 {
@@ -63,8 +65,27 @@ export const modalAnimationsCSS = `
    its declared no-transform state, which is visually identical. */
 .note-modal-anim         { animation: noteModalIn  200ms ease-out; }
 .note-modal-anim.closing { animation: noteModalOut 180ms ease-in  both; }
+/* Full screen (phones, the Android app): the note slides through the
+   translate property, kept on its own layer while open. Sliding through
+   transform, the end of the entrance repainted the whole note at once (a
+   dropped or blank frame on a phone). The card is the size of the screen,
+   so it holding position: fixed menus changes nothing for them. */
+/* It starts barely above transparent rather than at 0: a fully transparent
+   note is not drawn, so it was drawn once its entrance had started, which
+   stuttered; held on this first keyframe, it is drawn before (NoteModal). */
+@keyframes noteModalInFull  { from { opacity: 0.01; translate: 0 14px; } to { opacity: 1; translate: 0 0; } }
+@keyframes noteModalOutFull { from { opacity: 1; translate: 0 0; } to { opacity: 0; translate: 0 14px; } }
+.note-modal-anim--full         { will-change: opacity, translate; animation-name: noteModalInFull; }
+.note-modal-anim--full.closing { animation-name: noteModalOutFull; }
 .note-scrim-anim         { animation: scrimFadeIn  200ms ease-out both; }
 .note-scrim-anim.closing { animation: scrimFadeOut 180ms ease-in  both; }
+/* Full screen, the note leaves once the notes behind it are drawn again
+   (noteModalLayout.js): until then it stays as it is. */
+.note-scrim-anim--full.closing,
+.note-modal-anim--full.closing { animation-delay: ${NOTE_UNCOVER_MS}ms; }
+/* Held at their first keyframe until the note's first frame is out (NoteModal). */
+.note-scrim-anim[data-entrance-waiting],
+.note-scrim-anim[data-entrance-waiting] > .note-modal-anim { animation-play-state: paused; }
 
 /* Smooth content fade when toggling view/edit mode */
 @keyframes modalContentFade {

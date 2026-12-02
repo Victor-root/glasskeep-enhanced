@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, getAuth, setAuth } from "../utils/api.js";
+import { leaveScreen } from "../utils/screenTransitions.js";
 
 const newSessionId = () =>
   crypto.randomUUID?.() ??
@@ -54,9 +55,14 @@ export default function useSession({ navigate }) {
       try {
         const me = await api("/user/me", { token });
         if (cancelled || !me || !me.id) return;
-        setSession((prev) =>
-          prev ? { ...prev, user: { ...prev.user, ...me } } : prev,
-        );
+        // The same profile keeps the same object: a new one re-rendered
+        // everything that takes the user, the whole notes grid included,
+        // on the first tap after the app comes back (the focus).
+        setSession((prev) => {
+          if (!prev) return prev;
+          const user = { ...prev.user, ...me };
+          return JSON.stringify(user) === JSON.stringify(prev.user) ? prev : { ...prev, user };
+        });
         try {
           const cur = getAuth();
           if (cur) setAuth({ ...cur, user: { ...cur.user, ...me } });
@@ -100,7 +106,9 @@ export default function useSession({ navigate }) {
     };
   }, [token]);
 
-  const completeLogin = (res) => {
+  // The sign-in screen plays its exit first, then the notes take over.
+  const completeLogin = async (res) => {
+    await leaveScreen("auth");
     const sessionWithId = { ...res, sessionId: newSessionId() };
     setSession(sessionWithId);
     setAuth(sessionWithId);

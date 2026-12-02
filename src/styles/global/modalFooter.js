@@ -7,8 +7,12 @@ export const modalFooterCSS = `
    top corners and a grab handle (or, edge="top", drops from the top with
    rounded bottom corners, see the [data-edge="top"] rules below). Only transform (sheet) and
    opacity (backdrop) animate; it decelerates in and accelerates out. Lifted
-   above the soft keyboard through --keyboard-inset. Content is laid out with
-   the field / row bricks below, straight on the sheet's background. */
+   above the soft keyboard through --keyboard-inset while typing in it.
+   Content is laid out with the field / row bricks below, straight on the
+   sheet's background. No drop
+   shadow: barely seen over the dimmed backdrop, its wide blur was the most
+   expensive part of the sheet to paint, done piece by piece as the sheet
+   slid in, which made phones drop frames while it opened. */
 /* Above the note it opens from (z 40-50), below what may open from inside
    it: confirmation dialogs (z 60) and menus / popovers (z 9999+). */
 .gk-sheet-root {
@@ -32,22 +36,29 @@ export const modalFooterCSS = `
   position: absolute;
   left: 0;
   right: 0;
-  bottom: var(--keyboard-inset);
-  max-height: calc(100dvh - var(--safe-top) - 32px - var(--keyboard-inset));
+  bottom: 0;
+  max-height: calc(100dvh - var(--safe-top) - 32px);
   display: flex;
   flex-direction: column;
-  padding-bottom: max(12px, calc(var(--safe-bottom) - var(--keyboard-inset)));
+  padding-bottom: max(12px, var(--safe-bottom));
   background: var(--gk-sheet-bg);
   color: #1f2937;
   border-radius: 28px 28px 0 0;
-  box-shadow: 0 -10px 36px rgba(0, 0, 0, 0.16);
   transform: translateY(100%);
   transition: transform 260ms cubic-bezier(0.3, 0, 0.8, 0.15);
   will-change: transform;
 }
 html.dark .gk-sheet {
   color: #f3f4f6;
-  box-shadow: 0 -10px 36px rgba(0, 0, 0, 0.5);
+}
+/* Lifted above the soft keyboard only while what is typed is in the sheet
+   (a tag, a name to share with). A sheet opened from the note's footer
+   while typing there rises from the bottom of the screen as the keyboard
+   goes down, instead of appearing on top of it and riding it down. */
+.gk-sheet:focus-within {
+  bottom: var(--keyboard-inset);
+  max-height: calc(100dvh - var(--safe-top) - 32px - var(--keyboard-inset));
+  padding-bottom: max(12px, calc(var(--safe-bottom) - var(--keyboard-inset)));
 }
 /* A sheet takes the open note's colour (or the header's): greys and accent
    tints made for neutral surfaces fade into it, pale ones on light pastels,
@@ -132,10 +143,8 @@ html.dark .gk-sheet-grabber { background: rgba(255, 255, 255, 0.28); }
   padding-top: var(--safe-top);
   padding-bottom: 0;
   border-radius: 0 0 28px 28px;
-  box-shadow: 0 10px 36px rgba(0, 0, 0, 0.16);
   transform: translateY(-100%);
 }
-html.dark .gk-sheet[data-edge="top"] { box-shadow: 0 10px 36px rgba(0, 0, 0, 0.5); }
 .gk-sheet[data-edge="top"][data-state="open"] { transform: translateY(0); }
 .gk-sheet[data-edge="top"] > .gk-sheet-head:first-child { padding: 14px 20px 12px; }
 .gk-sheet[data-edge="top"] > .gk-sheet-head:last-child { padding: 12px 20px 12px; }
@@ -198,6 +207,16 @@ html.dark .gk-sheet-row + .gk-sheet-row::before { background: rgba(255, 255, 255
 html.dark .modal-footer-toolbar {
   background: rgba(0, 0, 0, 0.15);
   box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.2);
+}
+.modal-footer-toolbar[data-keyboard-rider] {
+  position: relative;
+  z-index: 1;
+  background-image: linear-gradient(rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0.04));
+}
+html.dark .modal-footer-toolbar[data-keyboard-rider] {
+  position: relative;
+  z-index: 1;
+  background-image: linear-gradient(rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.15));
 }
 
 /* Inside the mobile formatting sheet the ribbon becomes full-width rows:
@@ -406,6 +425,10 @@ html.dark .modal-footer-labeled-btn {
   max-width: 44px;
   height: auto;
   aspect-ratio: 1;
+  /* Each button on its own layer: its press and release bounce then moves
+     only itself. Otherwise the whole footer was repainted on every frame of
+     the bounce, right while the sheet the button opens was sliding in. */
+  will-change: transform;
 }
 .modal-footer-toolbar--touch .modal-footer-btn > svg,
 .modal-footer-toolbar--touch .modal-footer-btn > .tabler-icon {

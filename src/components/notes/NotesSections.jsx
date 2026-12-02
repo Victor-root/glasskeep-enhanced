@@ -1,8 +1,15 @@
 import React from "react";
 import { t } from "../../i18n";
-import Masonry from "react-masonry-css";
 import NoteCard from "./NoteCard.jsx";
+import NotesGrid from "./NotesGrid.jsx";
+import NotesSkeleton from "./NotesSkeleton.jsx";
 import { REMINDERS } from "../../utils/constants.js";
+
+const GAP_X = 12;
+const LIST_GAP = 24;
+// Columns by window width, as the grid always had.
+const BREAKPOINTS = [[767, 2], [1089, 3], [1339, 4], [1587, 5], [1835, 6]];
+const gridColumns = (width) => (BREAKPOINTS.find(([max]) => width <= max) || [0, 7])[1];
 
 function NotesSections({
   pinned,
@@ -15,17 +22,13 @@ function NotesSections({
   onToggleSelect,
   onCtrlSelect,
   activeTagFilter,
-  onDragStart,
-  onDragOver,
-  onDragLeave,
-  onDrop,
-  onDragEnd,
-  currentUser,
+  onReorder,
+  currentUserId,
   listView,
   notesLoading,
   filteredEmptyWithSearch,
   allEmpty,
-  syncStatus,
+  offline,
   windowWidth,
   onEmptyTrash,
 }) {
@@ -48,41 +51,36 @@ function NotesSections({
       {t(labelKey)}
     </h2>
   ));
-  const renderCards = (notes) => notes.map((n) => (
-    <div key={n.id}>
-      <NoteCard
-        n={n}
-        dark={dark}
-        openModal={openModal}
-        togglePin={togglePin}
-        multiMode={multiMode}
-        selected={selectedIds.includes(String(n.id))}
-        onToggleSelect={onToggleSelect}
-        onCtrlSelect={onCtrlSelect}
-        disablePin={disablePin}
-        onDragStart={onDragStart}
-        onDragOver={onDragOver}
-        onDragLeave={onDragLeave}
-        onDrop={onDrop}
-        onDragEnd={onDragEnd}
-        currentUser={currentUser}
-        maxPreviewItems={maxPreviewItems}
+  const renderCard = (n) => (
+    <NoteCard
+      n={n}
+      dark={dark}
+      openModal={openModal}
+      togglePin={togglePin}
+      multiMode={multiMode}
+      selected={selectedIds.includes(String(n.id))}
+      onToggleSelect={onToggleSelect}
+      onCtrlSelect={onCtrlSelect}
+      disablePin={disablePin}
+      currentUserId={currentUserId}
+      maxPreviewItems={maxPreviewItems}
+    />
+  );
+  const columns = listView ? 1 : gridColumns(windowWidth);
+  const renderGroup = (notes, group) => {
+    const grid = (
+      <NotesGrid
+        notes={notes}
+        columns={columns}
+        gapX={GAP_X}
+        gapY={listView ? LIST_GAP : windowWidth < 640 ? 8 : 12}
+        canDrag={!multiMode}
+        renderCard={renderCard}
+        onReorder={(ids) => onReorder(group, ids)}
       />
-    </div>
-  ));
-  const renderGroup = (notes) => (listView ? (
-    <div className="max-w-2xl mx-auto space-y-6">
-      {renderCards(notes)}
-    </div>
-  ) : (
-    <Masonry
-      breakpointCols={{default: 7, 1835: 6, 1587: 5, 1339: 4, 1089: 3, 767: 2}}
-      className="masonry-grid"
-      columnClassName="masonry-grid-column"
-    >
-      {renderCards(notes)}
-    </Masonry>
-  ));
+    );
+    return listView ? <div className="max-w-2xl mx-auto">{grid}</div> : grid;
+  };
 
   return (
       <main className="px-4 sm:px-6 md:px-8 lg:px-12 pb-12">
@@ -99,21 +97,19 @@ function NotesSections({
         {pinned.length > 0 && (
           <section className="mb-10">
             {renderLabel("pinned")}
-            {renderGroup(pinned)}
+            {renderGroup(pinned, "pinned")}
           </section>
         )}
 
         {others.length > 0 && (
           <section>
             {pinned.length > 0 && renderLabel("others")}
-            {renderGroup(others)}
+            {renderGroup(others, "others")}
           </section>
         )}
 
         {notesLoading && pinned.length + others.length === 0 && (
-          <p className="text-center text-gray-500 dark:text-gray-400 mt-10">
-            {t("loadingNotes")}
-          </p>
+          <NotesSkeleton columns={listView ? 1 : gridColumns(windowWidth)} gap={GAP_X} />
         )}
         {!notesLoading && filteredEmptyWithSearch && (
           <p className="text-center text-gray-500 dark:text-gray-400 mt-10">
@@ -125,7 +121,7 @@ function NotesSections({
             <p className="text-gray-500 dark:text-gray-400">
               {activeTagFilter === "TRASHED" ? t("noTrashedNotes") : activeTagFilter === "ARCHIVED" ? t("noMatchingNotes") : activeTagFilter === REMINDERS ? t("noRemindersYet") : t("noNotesYet")}
             </p>
-            {syncStatus?.syncState === "offline" && (
+            {offline && (
               <p className="mt-2 text-sm text-amber-500 dark:text-amber-400">
                 {t("offlineViewNotLoaded")}
               </p>
@@ -137,9 +133,8 @@ function NotesSections({
 }
 
 // Memoized: all props are referentially stable (memoized pinned/others +
-// useStableCallback handlers + value-stable state), so the grid — and
-// react-masonry-css's per-render column redistribution — no longer re-runs
-// when App re-renders for unrelated reasons (a toast auto-dismissing, opening
+// useStableCallback handlers + value-stable state), so the grid no longer
+// re-renders when App re-renders for unrelated reasons (a toast auto-dismissing, opening
 // a modal/panel, typing in the composer). It still updates when notes,
-// selection, dark mode, sync status, etc. actually change.
+// selection, dark mode, going offline, etc. actually change.
 export default React.memo(NotesSections);

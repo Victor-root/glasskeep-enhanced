@@ -6,6 +6,7 @@
 
 import React from "react";
 import TI from "../../icons/editor/index.jsx";
+import useFoldMotion from "../../hooks/useFoldMotion.js";
 
 // 32x32 themed chip (option-row tier: --gk-icon-fg / --gk-icon-bg, derived
 // from the active theme) wrapping a Tabler icon. Placed in front of OPTION
@@ -34,22 +35,22 @@ function SectionIcon({ icon: Icon }) {
 
 // Collapsible section wrapper used to declutter the long side panels.
 // Header is a button (chevron + icon + title), content slides open and
-// closed with a grid-template-rows animation that handles variable
-// height without JS. The chevron flips between right and down and
+// closed (useFoldMotion). The chevron flips between right and down and
 // turns indigo when the section is open. Closed content is marked
 // inert + aria-hidden so it stays out of the keyboard tab order and
 // out of the accessibility tree.
 export function SettingsSection({ icon, title, open, onToggle, children }) {
+  const [foldRef, laidOut] = useFoldMotion(!!open, ".gk-side-panel-scroll");
   return (
     <>
       <button
         type="button"
         onClick={onToggle}
-        aria-expanded={open}
+        aria-expanded={!!open}
         className="group w-full flex items-center gap-3 pl-3 pr-3 py-2 -mx-1 rounded-xl text-left hover:bg-[var(--gk-chrome-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 transition-colors"
       >
         <TI.ChevronDown
-          className={`tabler-icon w-5 h-5 shrink-0 transition-all duration-200 ${
+          className={`tabler-icon w-5 h-5 shrink-0 transition-[rotate] duration-200 ${
             open
               ? "text-[var(--gk-icon2-fg)]"
               : "text-gray-400 dark:text-gray-500 -rotate-90"
@@ -58,25 +59,16 @@ export function SettingsSection({ icon, title, open, onToggle, children }) {
         <SectionIcon icon={icon} />
         <span className="text-md font-semibold flex-1 min-w-0">{title}</span>
       </button>
+      {/* Clip window of the content (.gk-acc in globalCSS). min-w-0 keeps
+          wide content (e.g. the federation URL in a whitespace-nowrap
+          <code>) from pushing the panel past the viewport on mobile. */}
       <div
-        className={`grid min-w-0 transition-[grid-template-rows] duration-300 ease-out ${
-          open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
-        }`}
+        ref={foldRef}
+        className={`gk-acc min-w-0${laidOut ? " is-open" : ""}`}
         aria-hidden={!open}
         inert={!open}
       >
-        {/* gk-acc-body clips during the open/close animation (so the grid
-            collapse hides content), then switches to overflow:visible once
-            open — see globalCSS — so button hover glows / focus rings on the
-            last row aren't clipped at the section's bottom edge.
-            min-w-0 lets this grid item shrink to the track width instead of
-            its content's min-width (grid items default to min-width:auto),
-            so a section with wide content — e.g. the federation URL in a
-            whitespace-nowrap <code> — can't push the whole panel past the
-            viewport on mobile; the inner elements scroll/wrap/truncate. */}
-        <div className={`gk-acc-body min-w-0${open ? " is-open" : ""}`}>
-          <div className="pt-4 pb-2">{children}</div>
-        </div>
+        <div className="pt-4 pb-2">{children}</div>
       </div>
     </>
   );

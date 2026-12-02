@@ -64,6 +64,20 @@ export const scrollbarsCSS = `
   opacity: 1;
   transition: none;
 }
+/* Where the browser runs animations along a scroll, the thumb follows the
+   page on the compositor (PageScrollbar only sets how far it travels): set
+   from the page on every scrolled frame, it had the page restyled, painted
+   and its layers rebuilt each time. */
+@supports (animation-timeline: scroll()) {
+  .gk-page-scrollbar {
+    animation: gkPageThumb linear both;
+    animation-timeline: scroll(root block);
+  }
+}
+@keyframes gkPageThumb {
+  from { translate: 0 0; }
+  to   { translate: 0 var(--gk-thumb-travel, 0px); }
+}
 /* Reserve the scrollbar gutter on desktop so the inner width stays
    identical whether the note is short (no scrollbar) or long (scrollbar
    visible). Without this, a long note shaves ~15 px off the toolbar's

@@ -5,6 +5,7 @@
 
 const crypto = require("crypto");
 const { uid } = require("../utils/ids");
+const { ID_RE } = require("../attachments/attachmentStore");
 const { validateAudioContent } = require("../utils/audioContent");
 const { nowISO, parseIsoTimestamp, normalizeDisplayTimestamp } = require("../utils/timestamps");
 
@@ -22,7 +23,16 @@ function attachNoteImportRoutes(app, deps) {
     getUserPosition,
     upsertUserPosition,
     sendEventToUser,
+    attachments,
   } = deps;
+
+  // The files a backup archive carries for a note, as the export describes
+  // them. Their bytes follow from the client, one upload each, once the
+  // notes exist.
+  const validFile = (f) => f
+    && typeof f.path === "string" && f.path.length > 0
+    && Number.isSafeInteger(f.size) && f.size >= 0
+    && /^[0-9a-f]{64}$/.test(String(f.sha256));
 
   app.post("/api/notes/import", auth, (req, res) => {
     const payload = req.body || {};
@@ -104,24 +114,43 @@ function attachNoteImportRoutes(app, deps) {
       if (type === "checklist") return `cl|${title}|${normItems(r.items_json)}|${imgs}`;
       return `${type}|${title}|${r.content || ""}|${imgs}`;
     };
+    // The client brings old text notes to the rich format before sending
+    // them, and keeps their text as the file had it in sourceContent: the
+    // note already here, never converted, is recognised by that one.
+    // Compared with the converted text, every such note came in again as a
+    // duplicate at each restore of the same backup.
     const fingerprintFromIncoming = (n) => {
       const title = String(n.title || "").trim();
       const type = n.type === "checklist" ? "checklist"
                 : n.type === "draw" ? "draw" : "text";
       const imgs = normImagesHash(n.images);
       if (type === "checklist") return `cl|${title}|${normItems(n.items)}|${imgs}`;
-      return `${type}|${title}|${String(n.content || "")}|${imgs}`;
+      const content = typeof n.sourceContent === "string" ? n.sourceContent : n.content;
+      return `${type}|${title}|${String(content || "")}|${imgs}`;
     };
-    // On retient la note existante derrière chaque empreinte, et pas
+    // On retient les notes existantes derrière chaque empreinte, et pas
     // seulement l'empreinte: une sauvegarde restaurée doit pouvoir rendre à
     // une note ce qu'elle avait perdu, ce qu'un simple « déjà vue » ne
-    // permet pas.
-    const noteParEmpreinte = new Map();
+    // permet pas. Plusieurs notes au contenu identique (des notes vides,
+    // par exemple) partagent une empreinte: chacune du fichier retrouve la
+    // sienne, celle de même identifiant d'abord, une seule fois. Toutes
+    // tombaient sur la première, qui prenait tour à tour l'épingle et le
+    // rang de chacune, et chaque réimport la changeait encore.
+    const notesParEmpreinte = new Map();
     for (const r of userRows) {
       const fp = fingerprintFromRow(r);
-      if (!noteParEmpreinte.has(fp)) noteParEmpreinte.set(fp, r);
+      const meme = notesParEmpreinte.get(fp);
+      if (meme) meme.push(r);
+      else notesParEmpreinte.set(fp, [r]);
     }
-    const seenFingerprints = new Set(noteParEmpreinte.keys());
+    const seenFingerprints = new Set(notesParEmpreinte.keys());
+    const notesRetrouvees = new Set();
+    const noteRetrouvee = (fp, n) => {
+      const libres = (notesParEmpreinte.get(fp) || []).filter((r) => !notesRetrouvees.has(r.id));
+      const row = libres.find((r) => r.id === String(n.id)) || libres[0];
+      if (row) notesRetrouvees.add(row.id);
+      return row;
+    };
 
     const aLeChamp = (n, cle) => Object.prototype.hasOwnProperty.call(n, cle);
 
@@ -183,6 +212,35 @@ function attachNoteImportRoutes(app, deps) {
     let skipped = 0;
     let rejected = 0;
     const idsImportes = [];
+    const files = [];
+    const takenAttachmentIds = new Set();
+    const onNote = new Map();
+    const createdByFingerprint = new Map();
+    // Re-importing the same archive must not attach a file twice: each copy
+    // of the same bytes under the same name already on the note stands for
+    // one in the backup.
+    const planFiles = (noteId, n) => {
+      if (!Array.isArray(n.attachments)) return;
+      if (!onNote.has(noteId)) onNote.set(noteId, attachments.contentCounts(noteId));
+      const present = onNote.get(noteId);
+      for (const f of n.attachments) {
+        if (!validFile(f)) continue;
+        const key = attachments.contentKey(f.sha256, f.name);
+        const copies = present.get(key) || 0;
+        if (copies > 0) {
+          present.set(key, copies - 1);
+          continue;
+        }
+        const wanted = String(f.id || "");
+        const id = ID_RE.test(wanted) && !takenAttachmentIds.has(wanted) && !attachments.get(wanted)
+          ? wanted : crypto.randomUUID();
+        takenAttachmentIds.add(id);
+        files.push({
+          noteId, id, path: f.path, name: String(f.name ?? ""), mime: String(f.mime ?? ""), size: f.size,
+          thumb: typeof f.thumb === "string" ? f.thumb : null,
+        });
+      }
+    };
     try {
       const tx = db.transaction((arr) => {
         for (const n of arr) {
@@ -191,12 +249,19 @@ function attachNoteImportRoutes(app, deps) {
             // Une note archivée ou à la corbeille n'est pas touchée: on ne
             // ressuscite pas discrètement ce que l'utilisateur a rangé ou
             // jeté, on se contente de ne pas le dupliquer.
-            const dejaLa = noteParEmpreinte.get(fp);
-            if (dejaLa && !dejaLa.archived && !dejaLa.trashed && restaurerAttributs(dejaLa, n)) {
+            const dejaLa = noteRetrouvee(fp, n);
+            const active = dejaLa && !dejaLa.archived && !dejaLa.trashed;
+            if (active && restaurerAttributs(dejaLa, n)) {
               updated++;
             } else {
               skipped++;
             }
+            // Twins in the same file make one note: none of their files is
+            // lost for it.
+            const pourFichiers = dejaLa || notesParEmpreinte.get(fp)?.[0];
+            const target = pourFichiers && !pourFichiers.archived && !pourFichiers.trashed
+              ? pourFichiers.id : createdByFingerprint.get(fp);
+            if (target) planFiles(target, n);
             continue;
           }
           seenFingerprints.add(fp);
@@ -244,6 +309,8 @@ function attachNoteImportRoutes(app, deps) {
           if (n.icon && typeof n.icon.src === "string") {
             runSetUserIcon(id, req.user.id, n.icon);
           }
+          planFiles(id, n);
+          createdByFingerprint.set(fp, id);
           idsImportes.push(id);
           imported++;
         }
@@ -261,7 +328,9 @@ function attachNoteImportRoutes(app, deps) {
           updated,
         });
       }
-      res.json({ ok: true, imported, updated, skipped, rejected });
+      // Only the files left to send, on the requester's own notes: an import
+      // without any keeps the answer to counts alone.
+      res.json({ ok: true, imported, updated, skipped, rejected, ...(files.length ? { files } : {}) });
     } catch (err) {
       // The raw message can name tables and columns, so it stays in the
       // server log and never rides the response. The client maps the bare

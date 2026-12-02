@@ -2,6 +2,7 @@ import React, { useRef } from "react";
 import AddImageMenu from "./AddImageMenu.jsx";
 import LogoPickerPopover from "./LogoPickerPopover.jsx";
 import { AddImageIcon, LogoIcon } from "../../icons/index.jsx";
+import TI from "../../icons/editor/index.jsx";
 import { t } from "../../i18n";
 
 /**
@@ -35,6 +36,8 @@ export default function FooterImageButton({
   onPickIcon,
   logoLibrary,
   deleteLogoFromLibrary,
+  // attachments: null when this note takes none
+  addAttachments,
   // menus
   imageMenuOpen,
   setImageMenuOpen,
@@ -42,6 +45,7 @@ export default function FooterImageButton({
   setLogoPickerOpen,
 }) {
   const imageBtnRef = useRef(null);
+  const attachmentInputRef = useRef(null);
 
   const handlePickExistingLogo = (logo) => {
     if (!logo?.src) return;
@@ -87,6 +91,20 @@ export default function FooterImageButton({
           e.target.value = "";
         }}
       />
+      {addAttachments && (
+        <input
+          ref={attachmentInputRef}
+          type="file"
+          multiple
+          className="hidden"
+          aria-hidden="true"
+          onChange={async (e) => {
+            const files = Array.from(e.target.files || []);
+            e.target.value = "";
+            await addAttachments(files);
+          }}
+        />
+      )}
       {logoOnly ? (
         <button
           ref={imageBtnRef}
@@ -103,12 +121,12 @@ export default function FooterImageButton({
           ref={imageBtnRef}
           className={`${btnClass} modal-footer-btn--image focus:outline-none`}
           onClick={() => setImageMenuOpen((v) => !v)}
-          data-tooltip={!isDesktop ? t("addImages") : undefined}
+          data-tooltip={!isDesktop ? t(addAttachments ? "attach" : "addImages") : undefined}
           aria-haspopup="menu"
           aria-expanded={imageMenuOpen ? "true" : "false"}
         >
-          <AddImageIcon />
-          {isDesktop && <span>{t("image")}</span>}
+          {addAttachments ? <TI.Paperclip className="tabler-icon w-5 h-5" /> : <AddImageIcon />}
+          {isDesktop && <span>{t(addAttachments ? "attach" : "image")}</span>}
           {noteIconBadge}
         </button>
       )}
@@ -125,15 +143,21 @@ export default function FooterImageButton({
             setLogoPickerOpen(true);
           }}
           onRemoveIcon={() => removeNoteIcon && removeNoteIcon()}
+          onAddFiles={addAttachments ? () => attachmentInputRef.current?.click() : null}
           asSheet={!isDesktop}
           sheetBackground={sheetBg}
+          logos={logoLibrary}
+          selectedLogo={noteIcon?.src}
+          onPickLogo={handlePickExistingLogo}
+          onUploadLogo={() => modalIconFileRef?.current?.click()}
+          onDeleteLogo={deleteLogoFromLibrary}
         />
       )}
       <LogoPickerPopover
         anchorRef={imageBtnRef}
         open={logoPickerOpen}
         onClose={() => setLogoPickerOpen(false)}
-        dark={dark}
+        tint={sheetBg}
         logos={logoLibrary}
         selectedSrc={noteIcon?.src}
         onPickExisting={handlePickExistingLogo}

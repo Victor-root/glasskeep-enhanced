@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useState } from "react";
-import { anchoredArrowLeft } from "../utils/anchoredPanel.js";
 
 /**
  * Places a fixed panel `width` px wide under its anchor button, or above
@@ -8,7 +7,7 @@ import { anchoredArrowLeft } from "../utils/anchoredPanel.js";
  * LogoPickerPopover. `followScroll` also re-places it on any scroll.
  */
 export default function useAnchoredPanel({ open, anchorRef, panelRef, onClose, width, minSpaceBelow, followScroll = false }) {
-  const [pos, setPos] = useState({ top: 0, left: 0, dropUp: false, arrowLeft: 0 });
+  const [pos, setPos] = useState({ top: 0, left: 0, dropUp: false });
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -20,8 +19,7 @@ export default function useAnchoredPanel({ open, anchorRef, panelRef, onClose, w
       const dropUp = spaceBelow < minSpaceBelow;
       let left = Math.min(r.left, window.innerWidth - width - 8);
       left = Math.max(8, left);
-      const arrowLeft = anchoredArrowLeft(r, left);
-      setPos({ top: dropUp ? r.top - 8 : r.bottom + 8, left, dropUp, arrowLeft });
+      setPos({ top: dropUp ? r.top - 8 : r.bottom + 8, left, dropUp });
     };
     place();
     window.addEventListener("resize", place);

@@ -9,6 +9,7 @@ import QrLoginPanel from "./QrLoginPanel.jsx";
 import OidcLoginButton from "./OidcLoginButton.jsx";
 import { fetchOidcStatus, oidcErrorMessage } from "../../auth/oidcClient.js";
 import { AUTH_INPUT_CLASSES, WIDE_SUBMIT_CLASSES } from "../common/fieldClasses.js";
+import useOverlayBackStack from "../../hooks/useOverlayBackStack.js";
 
 export default function LoginView({
   dark,
@@ -21,6 +22,7 @@ export default function LoginView({
   floatingCardsEnabled,
   loginSlogan,
   loginProfiles,
+  loginInfoLoaded = true,
   onPasskeyLogin,
   oidcError,
 }) {
@@ -52,10 +54,16 @@ export default function LoginView({
   // failure reported by the provider's redirect arrives through
   // `oidcError`, possibly after this screen mounted.
   const [oidcStatus, setOidcStatus] = useState({ available: false, direct: false });
+  const [oidcChecked, setOidcChecked] = useState(false);
   const [oidcErr, setOidcErr] = useState("");
   useEffect(() => {
-    fetchOidcStatus().then(setOidcStatus).catch(() => setOidcStatus({ available: false, direct: false }));
+    fetchOidcStatus()
+      .then(setOidcStatus)
+      .catch(() => setOidcStatus({ available: false, direct: false }))
+      .finally(() => setOidcChecked(true));
   }, []);
+  // What decides the card's content is known: it can come in.
+  const ready = loginInfoLoaded && oidcChecked;
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- show a provider error that arrives after mount; the user can clear it locally
     if (oidcError) setOidcErr(oidcErrorMessage(oidcError));
@@ -72,6 +80,18 @@ export default function LoginView({
 
   // If no visible profiles, show manual login directly
   const hasProfiles = loginProfiles && loginProfiles.length > 0;
+
+  // The back button (Android's above all) closes the QR panel, then leaves
+  // a step opened from the profile picker for the picker.
+  const toProfiles = () => { setMode("profiles"); setErr(""); setPw(""); };
+  useOverlayBackStack([
+    { open: qrOpen, close: () => setQrOpen(false) },
+    { open: hasProfiles && mode !== "profiles", close: toProfiles },
+  ], { lockPage: false });
+  // Which step the card shows, for its change from one to the next.
+  const step = mode === "password" && selectedProfile ? "password"
+    : hasProfiles && mode === "profiles" ? "profiles"
+    : "manual";
 
   const loginErrorMessage = (er) => {
     if (er?.status === 401) return localizeSecretRejection(er, "errInvalidCredentials", "loginFailed");
@@ -112,6 +132,8 @@ export default function LoginView({
         onToggleDark={onToggleDark}
         floatingCardsEnabled={floatingCardsEnabled}
         loginSlogan={loginSlogan}
+        ready={ready}
+        step={step}
         sidePanel={qrSidePanel}
       >
         <div className="flex flex-wrap justify-center gap-5 mb-4">
@@ -165,6 +187,8 @@ export default function LoginView({
         onToggleDark={onToggleDark}
         floatingCardsEnabled={floatingCardsEnabled}
         loginSlogan={loginSlogan}
+        ready={ready}
+        step={step}
         sidePanel={qrSidePanel}
       >
         <div className="flex flex-col items-center mb-4">
@@ -202,7 +226,7 @@ export default function LoginView({
           {hasProfiles && (
             <button
               className="text-indigo-600 hover:underline"
-              onClick={() => { setMode("profiles"); setErr(""); setPw(""); }}
+              onClick={toProfiles}
             >{t("backToProfiles")}</button>
           )}
           <button
@@ -221,6 +245,8 @@ export default function LoginView({
       onToggleDark={onToggleDark}
       floatingCardsEnabled={floatingCardsEnabled}
       loginSlogan={loginSlogan}
+      ready={ready}
+      step={step}
       sidePanel={qrSidePanel}
     >
       <form onSubmit={handleManualSubmit} className="space-y-4">
@@ -252,20 +278,23 @@ export default function LoginView({
       {oidcButton}
       <QrLoginButton open={qrOpen} onToggle={setQrOpen} />
 
-      <div className="mt-4 text-sm flex justify-between items-center">
-        {hasProfiles && (
-          <button
-            className="text-indigo-600 hover:underline"
-            onClick={() => { setMode("profiles"); setErr(""); setPw(""); }}
-          >{t("backToProfiles")}</button>
-        )}
+      {/* One link per line, centred: side by side, their lengths differ
+          too much for a phone's width and they wrapped unevenly. Back,
+          which leaves this form, comes last and in grey. */}
+      <div className="mt-5 text-sm flex flex-col items-center gap-3 text-center">
+        <button className="text-indigo-600 hover:underline" onClick={goSecret}>{t("forgotUsernamePassword")}</button>
         {allowRegistration && (
           <button
             className="text-indigo-600 hover:underline"
             onClick={goRegister}
           >{t("createAccount")}</button>
         )}
-        <button className="text-indigo-600 hover:underline" onClick={goSecret}>{t("forgotUsernamePassword")}</button>
+        {hasProfiles && (
+          <button
+            className="text-gray-500 dark:text-gray-400 hover:underline"
+            onClick={toProfiles}
+          >{t("backToProfiles")}</button>
+        )}
       </div>
     </AuthShell>
   );

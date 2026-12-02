@@ -6,6 +6,13 @@ import { setSystemBarsScrim } from "../../utils/systemBars.js";
 // Darkness of the backdrop, matched on the Android status and navigation bars.
 const SCRIM_ALPHA = 0.3;
 
+// A press leaves the focus where it was. In the Android WebView, a button
+// taking the focus makes the keyboard look for the next field, and from
+// here that search crosses the whole notes grid: the first time, it lays
+// out every card not drawn yet, close to a second on a phone with a couple
+// hundred notes. The keyboard still focuses these buttons.
+const pressWithoutFocus = (e) => e.preventDefault();
+
 export default function MobileCreateFab({
   open,
   setOpen,
@@ -67,10 +74,12 @@ export default function MobileCreateFab({
           open of this menu doesn't pay the one-off blur-shader compile cost
           (the cold-start lag). See .gk-backdrop-warm in globalCSS. */}
       <div aria-hidden="true" className="gk-backdrop-warm" />
-      {/* Above the sticky header (z-40), under the dial. */}
+      {/* Above the sticky header (z-40), under the dial. Hidden once faded
+          out: left at opacity 0 over the page, its blur still cost the GPU
+          at every frame (a scroll, a note or sheet coming in). */}
       <div
-        className={`fixed inset-0 z-[45] transition-opacity duration-200 ease-out backdrop-blur-[2px] ${
-          open ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+        className={`fixed inset-0 z-[45] transition-[opacity,visibility] duration-200 ease-out backdrop-blur-[2px] ${
+          open ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none invisible"
         }`}
         style={{ backgroundColor: `rgba(0, 0, 0, ${SCRIM_ALPHA})` }}
       />
@@ -136,6 +145,7 @@ export default function MobileCreateFab({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        onMouseDown={pressWithoutFocus}
         aria-label={t("addNote")}
         aria-expanded={open}
         className="pointer-events-auto w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white active:scale-95 transition-transform duration-200 flex items-center justify-center focus:outline-none btn-gradient"
@@ -163,6 +173,7 @@ function FabDialButton({ onClick, label, icon, colorClasses, iconBg, title, desc
     <button
       type="button"
       onClick={onClick}
+      onMouseDown={pressWithoutFocus}
       aria-label={label}
       className={`w-44 flex items-center gap-2.5 px-3 py-2.5 rounded-xl border-2 active:scale-[0.98] transition-transform duration-150 text-left focus:outline-none ${colorClasses}`}
     >

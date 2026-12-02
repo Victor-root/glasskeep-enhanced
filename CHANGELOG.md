@@ -1,5 +1,55 @@
 # 📋 Changelog
 
+## 🚀 v2.8.1 (unreleased)
+
+### 🐛 Fixed
+- **A new numbered list starts at 1** (issue #36): made with the toolbar button or Ctrl+Shift+7 after a title or any text, it continued the list above. Type "4. " to go on from a list on purpose.
+
+## 🚀 v2.8.0 (2026-12-01)
+
+Headline features: **file attachments**, a **ZIP backup** that carries them, and **live drag-and-drop reordering** of notes. Also: **update channels** with validated betas, a note that follows the **phone keyboard**, and sync fixes for text that could disappear or come back while typing.
+
+### ➕ Added
+- 📎 **File attachments** (issue #30): attach any file to a note from the **Attach** button. Files stay on your server (encrypted at rest when enabled), are shared with collaborators and federated servers, queued while offline and sent in resumable pieces. Images, PDFs and text open in place. Size limit in Admin → *Attachments* (100 MB by default).
+- 📦 **ZIP backup**: *Export all notes* now includes the attached files; a switch keeps the plain JSON export. Importing the same backup twice duplicates nothing.
+- ✋ **Live drag-and-drop**: hold a card and the others make room as you move it, as in Google Keep. Escape cancels.
+- ☑️ **Checklist suggestions** (issue #33): typing an item suggests the matching checked items; picking one unchecks it.
+- 🔐 **One-click sign-in with the instance's provider** (issue #31): no email to type first.
+- 🧪 **Update channels**: *Stable* or *Beta* in Admin → server version. Betas are published only once tested, the database is backed up before entering one, and leaving it only offers what is safe.
+- 💾 **Safer updates**: the database is copied whenever another version opens it, and a failed update, or one that keeps crashing after its restart, is rolled back with its database.
+- 🔒 **Self-signed certificates in the Android app** (1.6.0): shown with their fingerprint at connection, then trusted for that server.
+- 📺 **QR code sign-in on TV**: scan it with a signed-in phone instead of typing a password with the remote.
+- ⌨️ **Notes follow the phone keyboard** (Android app and installed web app), as in Google Keep.
+- 📤 **Export without the server**: when it cannot be reached, the notes kept on the device are exported instead (without attachments).
+
+### 🔄 Changed
+- **Redesigned note footer menus** on desktop: named colour swatches, tile panels tinted with the note's colour for *Attach* (with the logo library in the same panel) and *More options*, and a frosted *Tags* panel.
+- The footer's **Image** button is now **Attach**.
+- **Tighter notes grid**: each note goes into the shortest column.
+- **Lists behave like in Word** (issue #35): touching lists merge, numbering continues and can start at any number, lists pasted from Word stay lists, and Backspace, Tab and Delete act as in Word.
+- **Converting between text and checklist** keeps ticks, sections and sub-items.
+- **Smoother on phones**: notes open without flashing or stuttering, the first rich note included; sheets, the tag drawer and the panels slide smoothly; the sign-in flow and the tag drawer are redesigned.
+- **Android app** (1.6.0): backups are saved where you choose, new installs are edge-to-edge in portrait, and the TV welcome page shows its permissions as tiles.
+- `npm audit` reports nothing.
+
+### 🐛 Fixed
+- Long notes jumped to their end on desktop when deleting, and could lose their last character.
+- Typed text could disappear or come back after a reconnection, and undo and redo in a checklist were not saved.
+- The app stayed offline after the computer slept.
+- Restoring a backup could duplicate notes or swap their pins.
+- Newer OpenAI models (gpt-5, the o-series) could not be connected (issue #34).
+- Back closed the app from the sign-in screens, and did nothing on the notes in the Android app.
+- Android app (1.6.0): blank screen when the server does not answer, white frames at start, the provider sign-in flickering, the JSON export, and the sign-in page under the navigation bar.
+- TV: remote lag on large accounts, the keyboard covering the form, and an invisible focus in the light theme.
+- Notes jumped when multi-select opened on a computer.
+- Tooltips stayed on screen after a click; the tag dropdown did not always close, and Escape in it closed the note.
+- Dragging a card from the top of the list triggered pull-to-refresh on Android.
+- Long digit runs were underlined as phone numbers, the QR scanner's camera could stay off, and a few small display glitches.
+
+### 🛠️ Upgrade
+
+Nothing to do by hand: the one-click update (and `install.sh`'s update option) installs the new version, Docker users get it with the new image, and the database migrates automatically on restart, after a copy of it is taken. Attached files are kept in a `note-files` folder beside the database: include it in your backups (Docker keeps it in the `/data` volume). Install the Android app **1.6.0** to choose where backups go, trust a self-signed certificate and get the server screen when the server does not answer.
+
 ## 🚀 v2.7.0 (2026-10-21)
 
 Headline feature: **single sign-on** with any OpenID Connect provider (Pocket ID, Authentik, Keycloak, Authelia, …), passkeys included, on the web and in the Android app. Also in this release: GlassKeep now runs on **Node.js 26**, installed for you by the updater, every library moves to its latest version, and the phone interface gets a large round of polish.

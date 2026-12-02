@@ -1,10 +1,11 @@
-import { useState, useRef, useMemo, useEffect, useCallback } from "react";
+import { useState, useRef, useMemo, useEffect, useLayoutEffect, useCallback } from "react";
 import { t } from "../i18n";
 import { normalizeImageFilename, downloadDataUrl } from "../utils/files.js";
 import { formatEditedStamp } from "../utils/dates.js";
 import { attachPlainTextCodeCopy } from "../utils/plainTextCodeCopy.js";
 import { attachReadModeInlineCopy } from "../components/richtext/extensions/inlineCodeCopy.js";
 import { attachStickyCopyButton } from "../utils/codeCopySticky.js";
+import { restoreScrollAnchor } from "../utils/scrollAnchor.js";
 
 /**
  * useModalState — Pure UI state and effects for the note modal.
@@ -88,7 +89,7 @@ export default function useModalState({ notes, currentUser, closeModalRef }) {
   // Modal scroll container ref + state
   const modalScrollRef = useRef(null);
   const [modalScrollable, setModalScrollable] = useState(false);
-  const savedModalScrollRatioRef = useRef(0);
+  const modalScrollAnchorRef = useRef(null);
 
 
 
@@ -236,58 +237,7 @@ export default function useModalState({ notes, currentUser, closeModalRef }) {
     [notes, currentUser],
   );
 
-  // ─── Auto-resize modal textarea with debouncing ───
-  const resizeTimeoutRef = useRef(null);
-  const resizeModalTextarea = useCallback(() => {
-    const el = mBodyRef.current;
-    if (!el) return;
-
-    // Clear previous timeout
-    if (resizeTimeoutRef.current) {
-      clearTimeout(resizeTimeoutRef.current);
-    }
-
-    // Debounce the resize to prevent excessive updates
-    resizeTimeoutRef.current = setTimeout(() => {
-      const modalScrollEl = modalScrollRef.current;
-
-      // Save scroll position before collapsing textarea height
-      const savedScrollTop = modalScrollEl ? modalScrollEl.scrollTop : 0;
-
-      const MIN = 160;
-      el.style.height = "0px";
-      el.style.height = Math.max(el.scrollHeight, MIN) + "px";
-
-      requestAnimationFrame(() => {
-        if (!modalScrollEl) return;
-        // Mode-switch ratio takes priority, otherwise restore pre-resize position
-        const ratio = savedModalScrollRatioRef.current;
-        if (ratio > 0) {
-          const maxScroll = modalScrollEl.scrollHeight - modalScrollEl.clientHeight;
-          modalScrollEl.scrollTop = ratio * maxScroll;
-          savedModalScrollRatioRef.current = 0;
-        } else {
-          modalScrollEl.scrollTop = savedScrollTop;
-        }
-      });
-    }, 10); // Small delay to batch rapid changes
-  }, []);
-
   // ─── UI Effects ───
-
-  // Lock body scroll on modal & image viewer (compensate scrollbar width to prevent layout shift)
-  useEffect(() => {
-    if (!open && !imgViewOpen) return;
-    const scrollbarW = window.innerWidth - document.documentElement.clientWidth;
-    const prevOverflow = document.body.style.overflow;
-    const prevPaddingRight = document.body.style.paddingRight;
-    document.body.style.overflow = "hidden";
-    if (scrollbarW > 0) document.body.style.paddingRight = `${scrollbarW}px`;
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      document.body.style.paddingRight = prevPaddingRight;
-    };
-  }, [open, imgViewOpen]);
 
   // Close image viewer if modal closes
   useEffect(() => {
@@ -336,23 +286,17 @@ export default function useModalState({ notes, currentUser, closeModalRef }) {
 
   // Note: Android back button (popstate) for the modal is handled centrally by useOverlayBackStack
 
-  // Auto-resize modal textarea effect
-  useEffect(() => {
-    if (!open || mType !== "text") return;
-    if (!viewMode) resizeModalTextarea();
-  }, [open, viewMode, mBody, mType, resizeModalTextarea]);
-
-  // Restore scroll ratio when switching edit→view (no textarea resize in this direction)
-  useEffect(() => {
-    if (!viewMode) return; // view→edit is handled inside resizeModalTextarea
-    const el = modalScrollRef.current;
-    const ratio = savedModalScrollRatioRef.current;
-    if (!el || ratio === 0) return;
-    requestAnimationFrame(() => {
-      const maxScroll = el.scrollHeight - el.clientHeight;
-      if (maxScroll > 0) el.scrollTop = ratio * maxScroll;
-      savedModalScrollRatioRef.current = 0;
-    });
+  // Keep the reader on the same block when the note switches between read
+  // and edit: before the first paint, then once more when the other mode's
+  // content has taken its final height.
+  useLayoutEffect(() => {
+    const anchor = modalScrollAnchorRef.current;
+    const scroller = modalScrollRef.current;
+    if (!anchor || !scroller) return undefined;
+    modalScrollAnchorRef.current = null;
+    restoreScrollAnchor(scroller, anchor);
+    const raf = requestAnimationFrame(() => restoreScrollAnchor(scroller, anchor));
+    return () => cancelAnimationFrame(raf);
   }, [viewMode]);
 
   // Ensure modal formatting menu hides when switching to view mode or non-text
@@ -371,26 +315,19 @@ export default function useModalState({ notes, currentUser, closeModalRef }) {
       // +1 fudge factor to avoid off-by-one on some browsers
       setModalScrollable(el.scrollHeight > el.clientHeight + 1);
     };
-    check();
 
-    // React to container size changes and window resizes
-    let ro;
-    if ("ResizeObserver" in window) {
-      ro = new ResizeObserver(check);
-      ro.observe(el);
+    // Checked as the body or its content change size (images loading,
+    // fonts...), and first as soon as it is laid out: the observer reports
+    // once layout is done, where measuring right away would lay the note out
+    // in the middle of its opening.
+    if (!("ResizeObserver" in window)) {
+      check();
+      return undefined;
     }
-    window.addEventListener("resize", check);
-
-    // Also recheck shortly after (images rendering, fonts, etc.)
-    const t1 = setTimeout(check, 50);
-    const t2 = setTimeout(check, 200);
-
-    return () => {
-      window.removeEventListener("resize", check);
-      clearTimeout(t1);
-      clearTimeout(t2);
-      ro?.disconnect();
-    };
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    for (const child of el.children) ro.observe(child);
+    return () => ro.disconnect();
   }, [open, mBody, mTitle, mItems.length, mImages.length, viewMode, mType]);
 
   /** Add copy buttons to code (view mode, text notes) */
@@ -517,7 +454,7 @@ export default function useModalState({ notes, currentUser, closeModalRef }) {
     scrimClickStartRef,
     noteViewRef,
     modalScrollRef,
-    savedModalScrollRatioRef,
+    modalScrollAnchorRef,
     // Derived
     activeNoteObj,
     editedStamp,

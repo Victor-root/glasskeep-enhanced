@@ -1,10 +1,54 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Sun, Moon } from "../../icons/index.jsx";
 import TI from "../../icons/editor/index.jsx";
 import { t } from "../../i18n";
 import { useBranding, DEFAULT_APP_NAME } from "../../branding/BrandingContext.jsx";
 import { applyShellThemeClass, applyStoredShellTheme, DEFAULT_SHELL_THEME } from "../../theme/shellTheme.js";
 import DecoCard from "../common/DecoCard.jsx";
+import { enterScreen } from "../../utils/screenTransitions.js";
+
+// The longest the card waits for what it shows (see `ready`).
+const READY_WAIT_MS = 1200;
+
+// The card's height follows its content: when a step replaces it (a profile
+// picked, back to the profiles...) or an error line appears, the card grows
+// or shrinks smoothly instead of jumping. Clipped only while it moves, so
+// the fields' focus rings are not cut off the rest of the time.
+function useSmoothHeight(bodyRef, contentRef) {
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    const content = contentRef.current;
+    if (!body || !content || typeof ResizeObserver === "undefined") return undefined;
+    let last = content.offsetHeight;
+    const observer = new ResizeObserver(() => {
+      const next = content.offsetHeight;
+      if (next === last) return;
+      if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        body.style.overflow = "hidden";
+        body.style.height = `${last}px`;
+        body.getBoundingClientRect();
+        body.style.height = `${next}px`;
+      }
+      last = next;
+    });
+    const settle = (e) => {
+      if (e.target !== body || e.propertyName !== "height") return;
+      body.style.height = "";
+      body.style.overflow = "";
+    };
+    observer.observe(content);
+    body.addEventListener("transitionend", settle);
+    return () => {
+      observer.disconnect();
+      body.removeEventListener("transitionend", settle);
+    };
+  }, [bodyRef, contentRef]);
+}
+
+// Whether a sign-in screen was already shown since the page loaded: the
+// switch from one to another (sign-in, account creation...) only brings
+// the new card in, the brand and the backdrop stay.
+let authShown = false;
 
 // Decorative floating note cards behind the sign-in card.
 const AUTH_CARDS = [
@@ -38,7 +82,7 @@ function removeBootBgLayer() {
   if (el) el.remove();
 }
 
-export default function AuthShell({ title, dark, onToggleDark, floatingCardsEnabled = true, loginSlogan, children, sidePanel }) {
+export default function AuthShell({ title, dark, onToggleDark, floatingCardsEnabled = true, loginSlogan, children, sidePanel, ready = true, step }) {
   const { branding } = useBranding();
   const appName = branding.appName || DEFAULT_APP_NAME;
 
@@ -49,6 +93,52 @@ export default function AuthShell({ title, dark, onToggleDark, floatingCardsEnab
     applyShellThemeClass(loginTheme);
     return () => applyStoredShellTheme();
   }, [loginTheme]);
+
+  // The whole page comes in on the first sign-in screen of the page and
+  // after signing out; a switch between sign-in screens only brings the
+  // card in (CSS: styles/global/shell.js).
+  useLayoutEffect(() => {
+    const signedOut = document.documentElement.dataset.gkScreen === "leaving-app";
+    if (!authShown || signedOut) enterScreen("auth");
+    authShown = true;
+  }, []);
+
+  // The card waits for what decides its content (accounts offered, account
+  // creation, single sign-on) so it does not jump as each answer arrives,
+  // at most READY_WAIT_MS.
+  const [waitedEnough, setWaitedEnough] = useState(false);
+  useEffect(() => {
+    if (ready) return undefined;
+    const timer = setTimeout(() => setWaitedEnough(true), READY_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [ready]);
+  const cardReady = ready || waitedEnough;
+
+  // Steps of one sign-in screen (profiles, password, other account) share
+  // this card: the new one comes in once the step has changed, and the
+  // subtitle folds away instead of vanishing (it keeps its last text while
+  // it does).
+  const [shownStep, setShownStep] = useState(step);
+  const [stepChanged, setStepChanged] = useState(false);
+  if (step !== shownStep) {
+    setShownStep(step);
+    setStepChanged(true);
+  }
+  const [subtitle, setSubtitle] = useState(title);
+  if (title && title !== subtitle) setSubtitle(title);
+  const cardBodyRef = useRef(null);
+  const cardContentRef = useRef(null);
+  useSmoothHeight(cardBodyRef, cardContentRef);
+
+  // In the Android app the sign-in screens draw behind the system bars,
+  // as its native welcome screens do, whatever the edge-to-edge option.
+  useEffect(() => {
+    const setScreen = (on) => {
+      try { window.AndroidTheme?.setScreenEdgeToEdge?.(on); } catch { /* Android bridge best-effort */ }
+    };
+    setScreen(true);
+    return () => setScreen(false);
+  }, []);
   const logoSrc = branding.logo || "/pwa-192.png";
   // A custom logo is shown raw (no rounded clip / shadow) so a
   // transparent PNG doesn't get an ugly box behind it; the bundled
@@ -107,8 +197,12 @@ export default function AuthShell({ title, dark, onToggleDark, floatingCardsEnab
   return (
     // Rides up as one block when the soft keyboard would cover the field
     // being typed in (useKeyboardInset), like the note overlays do.
+    // The screen's height less the system bars, which the body already
+    // leaves room for, with spacings that tighten on short screens so the
+    // whole page fits.
     <div
-      className="min-h-screen flex flex-col px-4 relative overflow-hidden"
+      className="auth-shell min-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom))] flex flex-col px-4 relative overflow-hidden"
+      data-ready={cardReady ? "true" : "false"}
       style={{ top: "calc(-1 * var(--keyboard-pan, 0px))" }}
     >
       {/* Admin-configured login background. Fixed + behind everything
@@ -155,7 +249,7 @@ export default function AuthShell({ title, dark, onToggleDark, floatingCardsEnab
           />
         </div>
       )}
-      {showDecoCards && <div aria-hidden="true">
+      {showDecoCards && <div className="auth-deco" aria-hidden="true">
         {AUTH_CARDS.map((card, i) => <DecoCard key={i} {...card} />)}
       </div>}
       {/* Centered card area, takes the remaining vertical space so the
@@ -165,8 +259,11 @@ export default function AuthShell({ title, dark, onToggleDark, floatingCardsEnab
           the auth card and the side panel side-by-side on lg+ screens
           (≥1024 px). On narrower viewports the side panel falls back
           to a stacked layout below the auth card so the user can
-          still see it without horizontal scroll. */}
-      <div className="flex-1 w-full flex items-center justify-center py-8">
+          still see it without horizontal scroll. The card stays centred
+          in the room left, so its margins only shrink when the room runs
+          out (a large system font) and the footer stays above the
+          navigation bar. */}
+      <div className="flex-1 w-full flex items-center justify-center py-3">
         <div
           className={`relative z-10 w-full mx-auto ${
             sidePanel ? "lg:max-w-4xl" : "max-w-md"
@@ -182,7 +279,7 @@ export default function AuthShell({ title, dark, onToggleDark, floatingCardsEnab
               image (and a transparent logo can be unreadable), so it
               moves INTO the form card instead (see below). */}
           {!hasCustomBg && (
-            <div className="text-center mb-6 w-full max-w-md mx-auto lg:mx-0">
+            <div className="auth-brand text-center mb-[clamp(0.75rem,3dvh,1.5rem)] w-full max-w-md mx-auto lg:mx-0">
               <img
                 src={logoSrc}
                 alt={appName}
@@ -190,7 +287,9 @@ export default function AuthShell({ title, dark, onToggleDark, floatingCardsEnab
                 draggable="false"
               />
               <h1 className="text-3xl font-bold">{appName}</h1>
-              <p className="text-gray-500 dark:text-gray-400">{title}</p>
+              <div className="auth-subtitle" data-shown={title ? "true" : "false"}>
+                <p className="text-gray-500 dark:text-gray-400">{subtitle}</p>
+              </div>
             </div>
           )}
 
@@ -229,7 +328,13 @@ export default function AuthShell({ title, dark, onToggleDark, floatingCardsEnab
                   {title && <p className="text-gray-500 dark:text-gray-400 text-sm mt-0.5">{title}</p>}
                 </div>
               )}
-              {children}
+              <div ref={cardBodyRef} className="auth-card-body">
+                <div ref={cardContentRef}>
+                  <div key={step} className={stepChanged ? "auth-step" : undefined}>
+                    {children}
+                  </div>
+                </div>
+              </div>
             </div>
             {sidePanel && (
               <>
@@ -266,8 +371,8 @@ export default function AuthShell({ title, dark, onToggleDark, floatingCardsEnab
               mx-auto; on lg+ the rows snap to the left of the
               wider wrapper (lg:mx-0) so they sit directly under the
               form card instead of between the two cards. */}
-          <div className="w-full max-w-md mx-auto lg:mx-0">
-            <div className="mt-6 text-center">
+          <div className="auth-trailing w-full max-w-md mx-auto lg:mx-0">
+            <div className="mt-[clamp(0.75rem,3dvh,1.5rem)] text-center">
               <button
                 onClick={onToggleDark}
                 className={`inline-flex items-center gap-2 text-sm ${dark ? "text-gray-300" : "text-gray-700"} hover:underline ${hasCustomBg ? "glass-card rounded-full px-4 py-1.5 shadow-sm" : ""}`}
@@ -277,14 +382,14 @@ export default function AuthShell({ title, dark, onToggleDark, floatingCardsEnab
               </button>
             </div>
             {(loginSlogan || t("loginSlogan")) && (
-              <div className="mt-4 text-center">
+              <div className="mt-[clamp(0.5rem,2dvh,1rem)] text-center">
                 <span className="glass-card inline-block rounded-full px-4 py-1.5 text-sm text-gray-600 dark:text-gray-300 shadow-sm">
                   {loginSlogan || t("loginSlogan")}
                 </span>
               </div>
             )}
             {window.AndroidTheme && (
-              <div className="mt-4 text-center">
+              <div className="mt-[clamp(0.5rem,2dvh,1rem)] text-center">
                 <button
                   className="text-xs text-indigo-600 hover:underline"
                   onClick={() => window.AndroidTheme.changeServer()}
@@ -294,7 +399,7 @@ export default function AuthShell({ title, dark, onToggleDark, floatingCardsEnab
           </div>
         </div>
       </div>
-      <p className="text-center text-xs text-gray-400 dark:text-gray-600 z-10 select-none pb-4 pt-2 relative">
+      <p className="auth-footer text-center text-xs text-gray-400 dark:text-gray-600 z-10 select-none pb-[clamp(0.5rem,2dvh,1rem)] pt-2 relative">
         <span className={hasCustomBg ? "inline-block rounded-full px-3 py-1 bg-black/20 backdrop-blur-sm" : ""}>
           Open source project · Originally by{" "}
           <a href="https://github.com/nikunjsingh93" target="_blank" rel="noopener noreferrer" className="underline hover:text-gray-600 dark:hover:text-gray-400 transition-colors">nikunjsingh93</a>

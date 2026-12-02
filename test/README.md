@@ -21,7 +21,7 @@ réseau, pas de base de données, rien à nettoyer après. Assez rapide pour
 | Quelles adresses ont le droit de réécrire l'adresse d'appel retenue | `federation/t7-trust-policy.mjs` |
 | Adresses IA autorisées, certificat exigé par les scripts, domaine des passkeys, filtre de style, sceau du chiffrement, freinage de la connexion | `unit/t18-pure-rules.mjs` |
 | Un refus 401 sur une route sans jeton ne détruit pas la session ouverte | `unit/t19-unauthenticated-401.mjs` |
-| Une copie du serveur n'écrase pas une modification locale commencée pendant qu'on l'appliquait | `unit/t20-local-edit-race.mjs` |
+| Une copie du serveur n'écrase pas une modification locale commencée pendant qu'on l'appliquait, ni une modification terminée après qu'on l'a demandée (rangée dans le cache local ou reçue par le serveur) | `unit/t20-local-edit-race.mjs` |
 | L'écran TV garde un seul écouteur de retour au premier plan et le retire en se fermant | `unit/t21-tv-refresh-listeners.mjs` |
 | Une liste à cocher propose de reprendre un élément coché plutôt que d'en créer un doublon | `unit/t22-checklist-suggestions.mjs` |
 | L'IA renvoie une demande sans le paramètre qu'un modèle refuse (max_tokens, température) et s'en souvient | `unit/t23-ai-refused-parameters.mjs` |
@@ -33,6 +33,8 @@ réseau, pas de base de données, rien à nettoyer après. Assez rapide pour
 | Le texte d'une note hors de l'éditeur: import Google Keep, anciennes notes en Markdown, mode lecture, aperçu des cartes, note vide ou pas (mise à la corbeille en fermant), conversion en liste à cocher et retour sans perdre coches ni sections, copie vers le Bloc-notes et depuis le mode lecture | `unit/t29-rich-text-conversions.mjs` |
 | Les gestes du vrai éditeur: retirer une couleur sans toucher aux autres styles, indenter un élément de liste, bloc de code sur quelques mots ou plusieurs lignes, soulignements variés, cases cochées, collage depuis le Bloc-notes ou en « texte seul » (liens compris), copie d'une liste | `unit/t30-rich-text-editor.mjs` |
 | Une mise à jour Docker recrée le conteneur avec les réglages de la nouvelle image (son commit compris) et garde ceux de l'administrateur (variables du compose, dossiers, ports, réseau) | `unit/t31-docker-update-config.mjs` |
+| Un fichier joint se relit à l'identique une fois chiffré, et toute altération sur le disque (octet changé, blocs échangés, coupure nette) est refusée | `unit/t32-attachment-cipher.mjs` |
+| Une sauvegarde ZIP se lit dans le navigateur sans être chargée en mémoire: fichiers stockés ou compressés, noms accentués, format ZIP64 des archives de plus de 4 Go | `unit/t33-zip-reader.mjs` |
 
 Le premier mérite un mot: ce n'est pas le test d'une fonction, c'est le
 test d'une règle. Il recense chaque endroit où l'interface affiche du
@@ -63,6 +65,7 @@ donc l'ordre d'exécution n'a aucune importance et un scénario qui
 | Panneau d'administration: inscriptions en attente, comptes, garde-fous, réglages d'instance, logos, domaine des passkeys | `functional/f5-administration.mjs` | 9515 à 9518 |
 | Connexion OpenID Connect avec un faux fournisseur: interrupteur de l'administrateur et ses deux politiques, fournisseur de l'instance associé par plusieurs comptes, fournisseur déclaré par chaque compte et secret qui ne ressort jamais, adresse privée refusée à un compte ordinaire tant que le réseau local n'est pas ouvert, association (une par compte), connexion par identifiant, identité tenue par issuer + sub, refus (autre identité, autre adresse, autre navigateur, ticket ou état rejoué, jeton falsifié, nonce faux, politique changée en cours de route), mise à jour d'une base antérieure aux politiques | `functional/f6-sso.mjs` | 9519, 9520, 9521 |
 | Le script de mise à jour native dans un bac à sable: bêta installée par son commit (même à numéro égal) et étiquetée avec lui, bêta déjà en place non retéléchargée, retour d'une bêta vers une version publiée, commit invalide, introuvable ou au mauvais numéro sans dégât, base d'avant remise quand la nouvelle version l'a convertie puis échoue | `functional/f7-mise-a-jour-native.mjs` | aucun |
+| Fichiers joints: relecture à l'identique, droits de chacun, fichiers piégés jamais affichés, limites, liens signés, ménage sur le disque, sauvegarde ZIP rapportée sur un autre compte sans rien doubler, chiffrement au repos du contenu et des noms, dans les deux sens | `functional/f8-pieces-jointes.mjs` | 9522 |
 
 ### Éprouvés par mutation
 

@@ -1,11 +1,13 @@
 import React, {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useCallback,
 } from "react";
 import { t } from "./i18n";
-import { deleteNote as idbDeleteNote } from "./sync/localDb.js";
+import { deleteNote as idbDeleteNote, patchNote as idbPatchNote } from "./sync/localDb.js";
+import { startUploads, stopUploads } from "./sync/attachmentUploads.js";
 import { normalizeTypographyPresets } from "./utils/typographyPresets.js";
 import { globalCSS } from "./styles/globalCSS.js";
 import { ALL_IMAGES, REMINDERS } from "./utils/constants.js";
@@ -32,6 +34,7 @@ import QrScannerModal from "./components/auth/QrScannerModal.jsx";
 import FloatingCardsBackground from "./components/common/FloatingCardsBackground.jsx";
 import NoteModal from "./components/modal/NoteModal.jsx";
 import SecondaryNoteInstance from "./components/modal/SecondaryNoteInstance.jsx";
+import NoteWarmup from "./components/modal/NoteWarmup.jsx";
 import useModalState from "./hooks/useModalState.js";
 import useTouchScrollbars from "./hooks/useTouchScrollbars.js";
 import useNoteSaveState from "./hooks/useNoteSaveState.js";
@@ -78,10 +81,11 @@ import { useStableCallback } from "./hooks/useStableCallback.js";
 import InstanceUnlockScreen from "./components/lock/InstanceUnlockScreen.jsx";
 import LockedBanner from "./components/lock/LockedBanner.jsx";
 import { GRADIENT_BUTTON_CLASSES } from "./components/common/fieldClasses.js";
+import { noteModalFillsScreen } from "./components/modal/noteModalLayout.js";
 
 /** ---------- App ---------- */
 export default function App() {
-  const { route, navigate } = useHashRoute();
+  const { route, navigate, leaveStep } = useHashRoute();
 
   const session = useSession({ navigate });
   const {
@@ -217,7 +221,7 @@ export default function App() {
     modalTagInputRef, modalTagBtnRef, suppressTagBlurRef,
     mBodyRef, modalFileRef, modalIconFileRef, modalFmtBtnRef, modalColorBtnRef,
     scrimClickStartRef,
-    noteViewRef, modalScrollRef, savedModalScrollRatioRef,
+    noteViewRef, modalScrollRef, modalScrollAnchorRef,
     // Derived
     activeNoteObj, editedStamp, modalHasChanges,
     // Tag helpers
@@ -335,7 +339,7 @@ export default function App() {
   // the new values without a reload.
   const { refreshBranding } = useBranding();
 
-  const { allowRegistration, loginSlogan, setLoginSlogan, loginProfiles } = usePublicLoginInfo();
+  const { allowRegistration, loginSlogan, setLoginSlogan, loginProfiles, loaded: loginInfoLoaded } = usePublicLoginInfo();
 
   // Admin panel state (hook)
   const {
@@ -417,8 +421,9 @@ export default function App() {
     return () => document.removeEventListener("mousedown", onDocClick);
   }, [headerMenuOpen]);
 
-  // CSS inject
-  useEffect(() => {
+  // CSS inject, before the first paint: injected after it, the first
+  // frame showed the sign-in page unstyled.
+  useLayoutEffect(() => {
     const style = document.createElement("style");
     style.innerHTML = globalCSS;
     document.head.appendChild(style);
@@ -451,6 +456,29 @@ export default function App() {
     reloadCurrentViewRef,
     leases,
   });
+
+  // A note's attachment list, as the server now has it. Applied to the note
+  // straight away: the list is the server's alone, so no local edit can be
+  // waiting on it.
+  const patchNoteAttachments = useStableCallback((noteId, update) => {
+    const nid = String(noteId);
+    setNotes((prev) => prev.map((n) => {
+      if (String(n.id) !== nid) return n;
+      const attachments = update(n.attachments || []);
+      idbPatchNote(n.id, { attachments }, currentUser?.id, sessionId).catch(() => {});
+      return { ...n, attachments };
+    }));
+  });
+
+  useEffect(() => {
+    if (!currentUser?.id) return undefined;
+    startUploads(currentUser.id, (noteId, attachment) => patchNoteAttachments(noteId, (list) => (
+      list.some((a) => a.id === attachment.id)
+        ? list.map((a) => (a.id === attachment.id ? attachment : a))
+        : [...list, attachment]
+    )));
+    return stopUploads;
+  }, [currentUser?.id, patchNoteAttachments]);
 
   // Live server events. Taken from the render that opens the connection.
   useServerEvents({
@@ -518,7 +546,6 @@ export default function App() {
   } = editor;
 
   const { signOut, signIn, signInById, signInWithSecret, register, oidcLoginError } = useAuthActions({
-    token,
     session,
     navigate,
     showToast,
@@ -539,7 +566,7 @@ export default function App() {
 
   // Import/Export actions (hook)
   const { exportAll, importAll, importGKeep, importMd, downloadSecretKey } =
-    useImportExport(token, { currentUser, loadNotes });
+    useImportExport(token, { currentUser, sessionId, loadNotes, showToast, dismissNotification });
 
   // Collaboration actions (hook)
   const {
@@ -607,6 +634,7 @@ export default function App() {
     setSidebarOpen,
     setSbsSuppressOpenReplay,
     dismissNoteReminders,
+    noteFillsScreen: noteModalFillsScreen(windowWidth, isLandscapeMobile, isWebView),
   });
 
   // The side-by-side right pane keeps its own closeNoteIfOpen here.
@@ -700,7 +728,7 @@ export default function App() {
     { open: syncDropdownOpen, close: () => setSyncDropdownOpen(false) },
     { open: mobileSearchOpen, close: () => { setSearch(""); setMobileSearchOpen(false); } },
     { open: headerMenuOpen, close: () => setHeaderMenuOpen(false) },
-    { open: multiMode, close: () => setMultiMode(false) },
+    { open: multiMode, close: onExitMulti },
     { open: typographyModalOpen, close: () => setTypographyModalOpen(false) },
     { open: settingsPanelOpen, close: () => setSettingsPanelOpen(false) },
     { open: adminPanelOpen, close: () => setAdminPanelOpen(false) },
@@ -711,7 +739,7 @@ export default function App() {
 
   useAndroidReminderBridge({ notes, token });
 
-  const { resetNoteOrder, onDragStart, onDragOver, onDragLeave, onDrop, onDragEnd } = useNoteReorder({
+  const { resetNoteOrder, reorderGroup } = useNoteReorder({
     notes,
     setNotes,
     currentUser,
@@ -731,11 +759,7 @@ export default function App() {
   // latest closure, so the memo holds and only the modal subtree re-renders.
   const sOpenModal = useStableCallback(openModal);
   const sTogglePin = useStableCallback(togglePin);
-  const sOnDragStart = useStableCallback(onDragStart);
-  const sOnDragOver = useStableCallback(onDragOver);
-  const sOnDragLeave = useStableCallback(onDragLeave);
-  const sOnDrop = useStableCallback(onDrop);
-  const sOnDragEnd = useStableCallback(onDragEnd);
+  const sReorderGroup = useStableCallback(reorderGroup);
   const sOnToggleSelect = useStableCallback(onToggleSelect);
   const sOnCtrlSelect = useStableCallback(onCtrlSelect);
   const sOnEmptyTrash = useStableCallback(onEmptyTrash);
@@ -807,7 +831,7 @@ export default function App() {
       suppressTagBlurRef={suppressTagBlurRef}
       modalColorBtnRef={modalColorBtnRef}
       scrimClickStartRef={scrimClickStartRef}
-      savedModalScrollRatioRef={savedModalScrollRatioRef}
+      modalScrollAnchorRef={modalScrollAnchorRef}
       activeNoteObj={activeNoteObj}
       onSetReminder={setNoteReminder}
       editedStamp={editedStamp}
@@ -865,6 +889,10 @@ export default function App() {
       handleDownloadNote={handleDownloadNote}
       togglePin={togglePin}
       addImagesToState={addImagesToState}
+      materializeDraftIfNeeded={materializeDraftIfNeeded}
+      patchNoteAttachments={patchNoteAttachments}
+      showToast={showToast}
+      showGenericConfirm={showGenericConfirm}
       setNoteIconFromFile={setNoteIconFromFile}
       removeNoteIcon={removeNoteIcon}
       noteIcon={activeNoteObj?.icon || null}
@@ -989,7 +1017,7 @@ export default function App() {
           dark={dark}
           onToggleDark={toggleDark}
           onRegister={register}
-          goLogin={() => navigate("#/login")}
+          goLogin={() => leaveStep("#/login")}
           floatingCardsEnabled={true}
           loginSlogan={loginSlogan}
         />
@@ -1001,7 +1029,7 @@ export default function App() {
           dark={dark}
           onToggleDark={toggleDark}
           onLoginWithKey={signInWithSecret}
-          goLogin={() => navigate("#/login")}
+          goLogin={() => leaveStep("#/login")}
           floatingCardsEnabled={true}
           loginSlogan={loginSlogan}
         />
@@ -1015,12 +1043,13 @@ export default function App() {
         onLoginById={signInById}
         onPasskeyLogin={completeLogin}
         oidcError={oidcLoginError}
-        goRegister={() => navigate("#/register")}
-        goSecret={() => navigate("#/login-secret")}
+        goRegister={() => navigate("#/register", { step: true })}
+        goSecret={() => navigate("#/login-secret", { step: true })}
         allowRegistration={allowRegistration}
         floatingCardsEnabled={true}
         loginSlogan={loginSlogan}
         loginProfiles={loginProfiles}
+        loginInfoLoaded={loginInfoLoaded}
       />
     );
   }
@@ -1219,11 +1248,7 @@ export default function App() {
         pinned={pinned}
         others={others}
         openModal={sOpenModal}
-        onDragStart={sOnDragStart}
-        onDragOver={sOnDragOver}
-        onDragLeave={sOnDragLeave}
-        onDrop={sOnDrop}
-        onDragEnd={sOnDragEnd}
+        onReorder={sReorderGroup}
         togglePin={sTogglePin}
         filteredEmptyWithSearch={filteredEmptyWithSearch}
         allEmpty={allEmpty}
@@ -1322,10 +1347,12 @@ export default function App() {
         }
       />
       {modal}
+      <NoteWarmup modal={modal} notes={notes} active={!open && !notesLoading && (isWebView || isMobileDevice)} />
 
       {sbsSecondaryId && (
         <SecondaryNoteInstance
           noteId={sbsSecondaryId}
+          patchNoteAttachments={patchNoteAttachments}
           splitSide="right"
           splitClosing={sbsClosingSide === "right"}
           forceClosing={sbsBothClosing}

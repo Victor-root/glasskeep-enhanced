@@ -22,6 +22,7 @@ import com.glasskeep.app.ui.TvBgBottom
 import com.glasskeep.app.ui.isDarkMode
 import com.glasskeep.app.ui.isTelevision
 import com.glasskeep.app.ui.theme.GlassKeepTheme
+import com.glasskeep.app.webview.SystemBars
 
 class MainActivity : ComponentActivity() {
 
@@ -38,6 +39,13 @@ class MainActivity : ComponentActivity() {
         // shouldn't suddenly see the welcome flow.
         val welcomeDone = prefs.getBoolean(KEY_WELCOME_DONE, storedUrl != null)
 
+        // A new install draws edge-to-edge in portrait; an install updated
+        // from a release that already ran keeps the option as it was (off).
+        if (!prefs.contains(SystemBars.KEY_EDGE_TO_EDGE_PORTRAIT)) {
+            val newInstall = storedUrl == null && !prefs.contains(KEY_WELCOME_DONE)
+            prefs.edit().putBoolean(SystemBars.KEY_EDGE_TO_EDGE_PORTRAIT, newInstall).apply()
+        }
+
         // A stored address that sends everything in the clear across the
         // internet does not get used again, whatever it was allowed to do
         // in an earlier version. Dropping the user back on the setup
@@ -49,7 +57,7 @@ class MainActivity : ComponentActivity() {
 
         // Fast path: onboarding done AND URL configured → straight to
         // the WebView, same as the previous behaviour.
-        if (welcomeDone && savedUrl != null) {
+        if (welcomeDone && savedUrl != null && !intent.getBooleanExtra(EXTRA_CHECK_SERVER, false)) {
             // App-shortcut entry point: long-press launcher → one of
             // five shortcuts ("Scan QR" / new text / checklist / draw
             // / audio). Each shortcut sends a distinct action; we map
@@ -94,6 +102,7 @@ class MainActivity : ComponentActivity() {
                     OnboardingPager(
                         startAtSetup = welcomeDone,
                         initialUrl = storedUrl.orEmpty(),
+                        serverSilent = intent.getBooleanExtra(EXTRA_SERVER_SILENT, false),
                         onWelcomeCompleted = {
                             prefs.edit().putBoolean(KEY_WELCOME_DONE, true).apply()
                         },
@@ -151,6 +160,14 @@ class MainActivity : ComponentActivity() {
         // where it actually points. WebViewActivity clears it along with
         // the address itself when the user switches server.
         const val KEY_URL_VETTED = "server_url_vetted"
+
+        // Shows the setup screen on the stored address instead of opening
+        // it, for the server's certificate to be examined there.
+        const val EXTRA_CHECK_SERVER = "checkServer"
+
+        // With EXTRA_CHECK_SERVER: the stored server did not answer, which
+        // the setup screen says.
+        const val EXTRA_SERVER_SILENT = "serverSilent"
 
         // Action strings must match res/xml/shortcuts.xml. Each maps
         // to the (queryParamKey, queryParamValue) pair MainActivity

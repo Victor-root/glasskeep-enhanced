@@ -3,12 +3,19 @@ package com.glasskeep.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
@@ -26,6 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -48,11 +57,12 @@ import kotlinx.coroutines.launch
  * who have already completed the welcome (e.g. an existing 1.2.x
  * install that's just changed its server URL).
  */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun OnboardingPager(
     startAtSetup: Boolean,
     initialUrl: String = "",
+    serverSilent: Boolean = false,
     onWelcomeCompleted: () -> Unit,
     onConnect: (String) -> Unit,
 ) {
@@ -86,24 +96,28 @@ fun OnboardingPager(
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (tv) {
-            OnboardingPage(tvPage, initialUrl, onWelcomeCompleted, goTo, onConnect)
+            OnboardingPage(tvPage, initialUrl, serverSilent, onWelcomeCompleted, goTo, onConnect)
         } else {
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
-                OnboardingPage(page, initialUrl, onWelcomeCompleted, goTo, onConnect)
+                OnboardingPage(page, initialUrl, serverSilent, onWelcomeCompleted, goTo, onConnect)
             }
         }
 
-        PageDots(
-            currentPage = currentPage,
-            pageCount = 2,
-            dark = dark,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 16.dp),
-        )
+        // Hidden while typing: the page shrinks above the keyboard and the
+        // dots would sit on the setup card's button.
+        if (!WindowInsets.isImeVisible) {
+            PageDots(
+                currentPage = currentPage,
+                pageCount = 2,
+                dark = dark,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 16.dp),
+            )
+        }
 
         // Back-arrow overlay only visible on the setup page. Swipe-back
         // still works alongside it, but a discoverable tap target at
@@ -124,6 +138,7 @@ fun OnboardingPager(
 private fun OnboardingPage(
     page: Int,
     initialUrl: String,
+    serverSilent: Boolean,
     onWelcomeCompleted: () -> Unit,
     goTo: (Int) -> Unit,
     onConnect: (String) -> Unit,
@@ -136,7 +151,7 @@ private fun OnboardingPage(
             onWelcomeCompleted()
             goTo(1)
         })
-        1 -> SetupScreen(initialUrl = initialUrl, onConnect = onConnect)
+        1 -> SetupScreen(initialUrl = initialUrl, serverSilent = serverSilent, onConnect = onConnect)
     }
 }
 
@@ -146,15 +161,25 @@ private fun BackButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    // Ringed and enlarged under the focus of a remote, like the buttons.
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
     Box(
         modifier = modifier
             .size(40.dp)
+            .scale(if (focused) 1.1f else 1f)
             .clip(CircleShape)
             .background(
                 if (dark) Color(0xFF282828).copy(alpha = 0.6f)
                 else Color.White.copy(alpha = 0.6f)
             )
-            .clickable(onClick = onClick),
+            .then(if (focused) Modifier.border(3.dp, if (dark) Color.White else Indigo, CircleShape) else Modifier)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                role = Role.Button,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

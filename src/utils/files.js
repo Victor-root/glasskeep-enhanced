@@ -46,16 +46,20 @@ export const downloadDataUrl = async (filename, dataUrl) => {
   saveBlobViaLink(filename, blob);
 };
 
-// Download arbitrary blob
-export const triggerBlobDownload = async (filename, blob) => {
+// Download arbitrary blob. `chooseLocation`: the Android app asks where to
+// save it (the system's file picker) instead of putting it in Downloads;
+// an app without that bridge still uses Downloads.
+export const triggerBlobDownload = async (filename, blob, { chooseLocation = false } = {}) => {
   // Android WebView: convert blob to base64 and pass to native bridge
-  if (window.AndroidTheme?.saveBlobFile) {
+  const app = window.AndroidTheme;
+  const save = chooseLocation && app?.saveBlobFileAs ? "saveBlobFileAs" : app?.saveBlobFile ? "saveBlobFile" : null;
+  if (save) {
     const buf = await blob.arrayBuffer();
     const bytes = new Uint8Array(buf);
     let binary = "";
     for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
     const base64 = btoa(binary);
-    window.AndroidTheme.saveBlobFile(base64, filename, blob.type || "application/octet-stream");
+    app[save](base64, filename, blob.type || "application/octet-stream");
     return;
   }
   saveBlobViaLink(filename, blob);

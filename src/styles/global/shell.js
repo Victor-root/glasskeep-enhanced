@@ -25,6 +25,17 @@ export const shellCSS = `
   -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
 }
+/* Emoji and rare characters of the notes drawn once at start (NoteWarmup),
+   out of sight. */
+.gk-glyph-warm {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100%;
+  font-size: 16px;
+  opacity: 0.01;
+  pointer-events: none;
+}
 @media (pointer: fine) {
   /* Desktop already warms the blur via the header glass; don't add a layer. */
   .gk-backdrop-warm { display: none; }
@@ -41,6 +52,24 @@ html[data-gk-overlay-locked],
 html[data-gk-overlay-locked] body {
   overscroll-behavior: none !important;
   overscroll-behavior-y: none !important;
+}
+/* Panels over the notes (tag drawer, settings, admin) keep the scrolling
+   to themselves: their lists do not hand an overscroll on to the page, and
+   the page does not scroll at all while one is open (usePageScrollLock). */
+html[data-gk-page-locked] {
+  overflow: hidden;
+}
+/* The open note, full screen on a phone, hides the notes (useRootFlag in
+   NoteModal): they are left out of rendering until it leaves. Otherwise a
+   tap in the note could make the browser bring the off-screen cards back
+   into its layout one by one before the next frame: over a second on a slow
+   phone when opening a sheet from the note's footer. The grid keeps its own
+   height, so the page's does not change. */
+html[data-gk-page-covered] .gk-notes-grid {
+  content-visibility: hidden;
+}
+:is(.gk-drawer .gk-sidebar-body, .gk-side-panel-scroll) {
+  overscroll-behavior: contain;
 }
 /* While any full-screen overlay is open, the decorative background cards
    sit behind its scrim — invisible (occluded, and blurred when the scrim
@@ -101,38 +130,44 @@ html.dark .glass-card {
   user-select: none;
 }
 .note-card { cursor: pointer; }
-/* Desktop hover only: promote the hovered card to its own compositor layer
-   so the group-hover scale animates as a pure transform instead of
-   re-rasterising its box-shadow every frame. Scoped to :hover so we never
-   keep 200+ promoted layers around, only the one card under the cursor.
-   Held back while the list scrolls, like the card's other hover effects
-   (the idle-hover variants in index.css). */
-html:not([data-gk-scrolling]) .note-card-wrapper:hover .note-card { will-change: transform; }
 /* Draw note cards: disable content-visibility which forces paint containment */
 .note-card--draw {
   content-visibility: visible;
   contain: layout style;
 }
-/* Drag & drop reorder styles.
-   Classes are added by the drag handlers to .note-card-wrapper but
-   the visual treatment is applied to the inner .note-card so the
-   pin popup container isnt scaled along with it. */
-.note-card.dragging,
-.note-card-wrapper.dragging > .note-card {
-  opacity: 0.35;
-  transform: scale(0.97);
-  transition: transform 0.15s ease, opacity 0.15s ease;
+/* Notes grid (components/notes/NotesGrid.jsx): every card is placed by its
+   transform. The cards glide only while a card is held and settles, so a
+   resize or a card growing never animates the grid. */
+.gk-notes-grid {
+  position: relative;
 }
-.note-card.drag-over,
-.note-card-wrapper.drag-over > .note-card {
-  outline: 2.5px dashed #6366f1;
-  outline-offset: 4px;
-  transition: outline-offset 0.15s ease, outline-color 0.15s ease;
+.gk-grid-item {
+  position: absolute;
+  top: 0;
+  left: 0;
 }
-/* Pin popup must vanish the instant the card starts being dragged
-   (no transition — display:none beats both Tailwinds group-hover
-   transform and the buttons own 300 ms transition). */
-.note-card-wrapper.dragging .note-pin-popup {
+/* NotesGrid fades its cards in itself. */
+.gk-grid-item .note-card {
+  animation: none;
+}
+.gk-grid-item:hover {
+  z-index: 2;
+}
+.gk-notes-grid[data-animating] > .gk-grid-item {
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+/* The held card follows the pointer, lifted above the others. */
+.gk-notes-grid > .gk-grid-item[data-held] {
+  z-index: 40;
+  transition: none;
+  cursor: grabbing;
+}
+.gk-grid-item[data-held] .note-card {
+  transform: scale(1.03);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.22), 0 4px 10px rgba(0, 0, 0, 0.12);
+}
+/* Its pin popup stays tucked away while it is held. */
+.gk-grid-item[data-held] .note-pin-popup {
   display: none;
 }
 
@@ -265,6 +300,212 @@ header.glass-card {
   color: #fff;
   font-weight: 600;
   box-shadow: 0 2px 10px -4px color-mix(in srgb, var(--gk-chrome-grad-to) 55%, transparent);
+}
+/* Touch screens: the tag drawer in Material 3's navigation drawer look
+   (TagSidebar, gk-drawer--material), in the app's colours: the sheets'
+   surface, round ended items, the brand gradient on the current one and
+   coloured icons for the fixed views. The permanent sidebar keeps its own. */
+.gk-sidebar.gk-drawer--material {
+  background: var(--gk-sheet-bg);
+  border-radius: 0 16px 16px 0;
+  box-shadow: none;
+  overflow: hidden;
+}
+.gk-drawer--material .gk-sidebar-body {
+  border-right: none;
+  box-shadow: none;
+  padding: 8px 0;
+}
+.gk-drawer--material .gk-side-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% - 24px);
+  min-height: 56px;
+  margin: 0 12px;
+  padding: 0 24px 0 16px;
+  border-radius: 9999px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+}
+.gk-drawer--material .gk-side-item > span:first-child { gap: 12px; }
+.gk-drawer--material .gk-side-item svg {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+.gk-drawer--material .gk-side-item:not(.gk-side-item--active):active {
+  background-color: var(--gk-chrome-hover);
+}
+.gk-drawer--material .gk-side-item--active {
+  font-weight: 500;
+  box-shadow: none;
+}
+.gk-drawer--material .gk-side-item:not(.gk-side-item--active):not([data-icon]) svg { opacity: 0.7; }
+.gk-drawer--material .gk-side-item:not(.gk-side-item--active)[data-icon="notes"] svg { color: #5c6bc0; }
+.gk-drawer--material .gk-side-item:not(.gk-side-item--active)[data-icon="images"] svg { color: #d81b60; }
+.gk-drawer--material .gk-side-item:not(.gk-side-item--active)[data-icon="archive"] svg { color: #00897b; }
+.gk-drawer--material .gk-side-item:not(.gk-side-item--active)[data-icon="reminders"] svg { color: #fb8c00; }
+.gk-drawer--material .gk-side-item:not(.gk-side-item--active)[data-icon="trash"] svg { color: #e53935; }
+html.dark .gk-drawer--material .gk-side-item:not(.gk-side-item--active)[data-icon="notes"] svg { color: #9fa8da; }
+html.dark .gk-drawer--material .gk-side-item:not(.gk-side-item--active)[data-icon="images"] svg { color: #f48fb1; }
+html.dark .gk-drawer--material .gk-side-item:not(.gk-side-item--active)[data-icon="archive"] svg { color: #80cbc4; }
+html.dark .gk-drawer--material .gk-side-item:not(.gk-side-item--active)[data-icon="reminders"] svg { color: #ffcc80; }
+html.dark .gk-drawer--material .gk-side-item:not(.gk-side-item--active)[data-icon="trash"] svg { color: #ef9a9a; }
+.gk-drawer-divider {
+  height: 1px;
+  margin: 8px 28px;
+  background: currentColor;
+  opacity: 0.12;
+}
+.gk-drawer-subheader {
+  padding: 16px 28px 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  opacity: 0.7;
+}
+.gk-drawer--material .gk-drawer-empty { padding: 0 28px; }
+/* ───────── Sign-in and notes screens coming and going ─────────
+   utils/screenTransitions.js sets data-gk-screen on <html>. The sign-in
+   card comes in once what it shows is known (data-ready); on a first
+   arrival or after signing out, the brand and the backdrop come with it.
+   Leaving, the sign-in page lifts and fades before the notes come down
+   into place. Only opacity reaches the notes' scroll area: a transform
+   there would carry its fixed + button along. */
+@keyframes gkScreenLift {
+  from { transform: translateY(18px) scale(0.985); }
+  to   { transform: none; }
+}
+@keyframes gkScreenLower {
+  from { transform: translateY(-16px); }
+  to   { transform: none; }
+}
+@keyframes gkScreenFade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+/* Movement long and settling, fade shorter and even: the eye follows the
+   whole entrance instead of a pop with a long tail. */
+.auth-shell {
+  --gk-in-lift: gkScreenLift 760ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  --gk-in-fade: gkScreenFade 480ms cubic-bezier(0.33, 0, 0.25, 1) backwards;
+}
+.auth-shell[data-ready="false"] :is(.auth-card, .auth-trailing) {
+  opacity: 0;
+}
+.auth-shell[data-ready="true"] .auth-card {
+  animation: var(--gk-in-lift), var(--gk-in-fade);
+  animation-delay: 90ms;
+}
+.auth-shell[data-ready="true"] .auth-trailing {
+  animation: var(--gk-in-lift), var(--gk-in-fade);
+  animation-delay: 200ms;
+}
+html[data-gk-screen="entering-auth"] .auth-shell .auth-brand {
+  animation: var(--gk-in-lift), var(--gk-in-fade);
+}
+html[data-gk-screen="entering-auth"] .auth-shell :is(.auth-deco, .auth-footer) {
+  animation: gkScreenFade 1000ms ease 150ms backwards;
+}
+html[data-gk-screen="leaving-auth"] .auth-shell :is(.auth-brand, .auth-card, .auth-trailing, .auth-footer, .auth-deco) {
+  opacity: 0;
+  transform: translateY(-14px) scale(0.98);
+  transition: opacity 240ms ease-in, transform 260ms cubic-bezier(0.4, 0, 1, 1);
+}
+html[data-gk-screen="entering-app"] .gk-app-screen header.glass-card {
+  animation:
+    gkScreenLower 700ms cubic-bezier(0.16, 1, 0.3, 1) backwards,
+    gkScreenFade 420ms cubic-bezier(0.33, 0, 0.25, 1) backwards;
+}
+html[data-gk-screen="entering-app"] .gk-app-screen .notes-scroll-area {
+  animation: gkScreenFade 600ms cubic-bezier(0.33, 0, 0.25, 1) 140ms backwards;
+}
+html[data-gk-screen="leaving-app"] .gk-app-screen {
+  opacity: 0;
+  transition: opacity 240ms ease-in;
+}
+/* One sign-in screen's steps (AuthShell step): the card's height
+   follows its content (useSmoothHeight), the new step rises in, and the
+   brand's subtitle folds away rather than vanishing. */
+.auth-card-body {
+  transition: height 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.auth-step {
+  animation:
+    gkScreenLift 560ms cubic-bezier(0.16, 1, 0.3, 1) backwards,
+    gkScreenFade 300ms cubic-bezier(0.33, 0, 0.25, 1) backwards;
+}
+.auth-subtitle {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease;
+}
+.auth-subtitle[data-shown="false"] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.auth-subtitle > p {
+  min-height: 0;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-shell[data-ready="true"] :is(.auth-card, .auth-trailing),
+  .auth-step { animation: none; }
+  .auth-card-body, .auth-subtitle { transition: none; }
+}
+/* The provider sign-in button while it waits (OidcLoginButton): its icon
+   gives way to a spinner, the label stays. */
+.oidc-busy-icon {
+  position: relative;
+  display: inline-grid;
+  width: 1rem;
+  height: 1rem;
+}
+.oidc-busy-icon > * {
+  grid-area: 1 / 1;
+  transition: opacity 220ms ease, transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.oidc-busy-icon__spinner {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 9999px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  opacity: 0;
+  transform: scale(0.6);
+  animation: oidcBusySpin 800ms linear infinite;
+}
+.oidc-busy-icon[data-busy="true"] .oidc-busy-icon__idle {
+  opacity: 0;
+  transform: scale(0.6);
+}
+.oidc-busy-icon[data-busy="true"] .oidc-busy-icon__spinner {
+  opacity: 0.8;
+  transform: scale(1);
+}
+@keyframes oidcBusySpin {
+  to { rotate: 360deg; }
+}
+/* Sign-in page on short screens: the logo, the card and the gaps around
+   them tighten so the whole page, its footer included, fits without
+   scrolling. */
+@media (max-height: 800px) {
+  .auth-shell .auth-brand img { width: 3rem; height: 3rem; margin-bottom: 0.5rem; }
+  .auth-shell .auth-brand h1 { font-size: 1.5rem; line-height: 2rem; }
+  .auth-shell .auth-card { padding: 1rem 1.25rem; }
+  .auth-shell .auth-card form > :not(:last-child) { margin-block-end: 0.75rem; }
+}
+@media (max-height: 680px) {
+  .auth-shell .auth-brand { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 0.75rem; }
+  .auth-shell .auth-brand img { width: 2.25rem; height: 2.25rem; margin: 0; }
+  .auth-shell .auth-card { padding-block: 0.75rem; }
+  .auth-shell .auth-card :is(input, button) { padding-block: 0.375rem; }
+  .auth-shell .auth-card :is(.mt-3, .mt-4, .mt-5) { margin-top: 0.5rem; }
+  .auth-shell .glass-card.rounded-full { padding-block: 0.125rem; }
+  .auth-shell .auth-footer { padding-top: 0; }
 }
 /* Custom background image active (login screen or app), LIGHT mode only.
    The photo is shown raw (vivid), so legibility can't come from the

@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { t } from "../../i18n";
 import { SearchIcon, CloseIcon } from "../../icons/index.jsx";
 import { ALL_IMAGES, REMINDERS } from "../../utils/constants.js";
+import usePageScrollLock from "../../hooks/usePageScrollLock.js";
 
 import { NotesIcon, ImagesIcon, ArchiveSidebarIcon, TrashSidebarIcon, TagIcon, RemindersSidebarIcon } from "../../icons/sidebarIcons.jsx";
 export { NotesIcon, ImagesIcon, ArchiveSidebarIcon, TrashSidebarIcon, TagIcon, RemindersSidebarIcon };
@@ -9,7 +10,7 @@ export { NotesIcon, ImagesIcon, ArchiveSidebarIcon, TrashSidebarIcon, TagIcon, R
 // Past this distance a touch is a scroll, not a long press.
 const LONG_PRESS_SLOP_PX = 10;
 
-export default function TagSidebar({
+function TagSidebar({
   open,
   onClose,
   tagsWithCounts,
@@ -21,6 +22,11 @@ export default function TagSidebar({
   width = 288,
   onResize,
 }) {
+  // On a touch screen, the drawer takes the Material 3 navigation drawer's
+  // look (gk-drawer--material in globalCSS); the permanent sidebar of wide
+  // screens keeps its own.
+  const [touch] = useState(() => !!window.matchMedia?.("(pointer: coarse)").matches);
+  const material = !permanent && touch;
   const isAllNotes = activeTag === null && activeTagFilters.length === 0;
   const isAllImages = activeTag === ALL_IMAGES;
 
@@ -70,6 +76,8 @@ export default function TagSidebar({
     }
   }, [skipTransition]);
 
+  usePageScrollLock(open && !permanent);
+
   return (
     <>
       {!permanent && (
@@ -81,28 +89,30 @@ export default function TagSidebar({
         />
       )}
       <aside
-        className={`gk-sidebar fixed top-0 left-0 z-40 h-full ${permanent ? (skipTransition ? "" : "transition-[translate,background-color] duration-200 ") : `gk-drawer${open ? " is-open" : ""} `}${permanent || open ? "translate-x-0" : "-translate-x-full"}`}
+        className={`gk-sidebar fixed top-0 left-0 z-40 h-full ${permanent ? (skipTransition ? "" : "transition-[translate,background-color] duration-200 ") : `gk-drawer${material ? " gk-drawer--material" : ""}${open ? " is-open" : ""} `}${permanent || open ? "translate-x-0" : "-translate-x-full"}`}
         style={{
           // Visuals (background, border, glass shadow) live in the .gk-sidebar
           // CSS rule so they follow the chrome theme tokens; only layout here.
-          width: permanent ? `${width}px` : "288px",
+          width: permanent ? `${width}px` : material ? "min(calc(100vw - 56px), 320px)" : "288px",
           paddingTop: "var(--safe-top)",
           paddingBottom: "var(--safe-bottom)",
           paddingLeft: "var(--safe-left)",
         }}
         inert={!(permanent || open)}
       >
-        <div className="px-4 flex items-center justify-between h-[var(--gk-header-h,56px)] shrink-0">
-          <h3 className="text-lg font-semibold">{t("tags")}</h3>
-          <button
-            className="p-2 rounded hover:bg-black/5 dark:hover:bg-white/10"
-            onClick={onClose}
-            data-tooltip={t("close")}
-          >
-            <CloseIcon />
-          </button>
-        </div>
-        <nav className="gk-sidebar-body p-2 overflow-y-auto h-[calc(100%-var(--gk-header-h,56px))]">
+        {!material && (
+          <div className="px-4 flex items-center justify-between h-[var(--gk-header-h,56px)] shrink-0">
+            <h3 className="text-lg font-semibold">{t("tags")}</h3>
+            <button
+              className="p-2 rounded hover:bg-black/5 dark:hover:bg-white/10"
+              onClick={onClose}
+              data-tooltip={t("close")}
+            >
+              <CloseIcon />
+            </button>
+          </div>
+        )}
+        <nav className={`gk-sidebar-body overflow-y-auto ${material ? "h-full" : "p-2 h-[calc(100%-var(--gk-header-h,56px))]"}`}>
           {/* Multi-tag filter indicator — at the top so it's impossible to miss */}
           {activeTagFilters.length > 1 && (
             <div
@@ -147,6 +157,7 @@ export default function TagSidebar({
               onSelect(null);
               if (!permanent) onClose();
             }}
+            data-icon="notes"
           ><NotesIcon />{t("notesAll")}</button>
 
           {/* All Images */}
@@ -156,6 +167,7 @@ export default function TagSidebar({
               onSelect(ALL_IMAGES);
               if (!permanent) onClose();
             }}
+            data-icon="images"
           ><ImagesIcon />{t("allImages")}</button>
 
           {/* Archived Notes */}
@@ -165,6 +177,7 @@ export default function TagSidebar({
               onSelect("ARCHIVED");
               if (!permanent) onClose();
             }}
+            data-icon="archive"
           ><ArchiveSidebarIcon />{t("archivedNotes")}</button>
 
           {/* Reminders — a filtered view over the regular notes (notes
@@ -175,6 +188,7 @@ export default function TagSidebar({
               onSelect(REMINDERS);
               if (!permanent) onClose();
             }}
+            data-icon="reminders"
           ><RemindersSidebarIcon />{t("remindersNotes")}</button>
 
           {/* Trash */}
@@ -184,7 +198,15 @@ export default function TagSidebar({
               onSelect("TRASHED");
               if (!permanent) onClose();
             }}
+            data-icon="trash"
           ><TrashSidebarIcon />{t("trashedNotes")}</button>
+
+          {material && (
+            <>
+              <div className="gk-drawer-divider" />
+              <div className="gk-drawer-subheader">{t("tags")}</div>
+            </>
+          )}
 
           {/* User tags */}
           {tagsWithCounts.map(({ tag, count }) => {
@@ -220,7 +242,7 @@ export default function TagSidebar({
             );
           })}
           {tagsWithCounts.length === 0 && (
-            <p className="text-sm text-gray-500 mt-2">{t("noTagsYet")}</p>
+            <p className="gk-drawer-empty text-sm text-gray-500 mt-2">{t("noTagsYet")}</p>
           )}
         </nav>
 
@@ -259,3 +281,8 @@ export default function TagSidebar({
     </>
   );
 }
+
+// Closed as a drawer, the sidebar shows nothing: it skips the app's renders
+// until it opens again (or becomes permanent), when it renders with the
+// current props.
+export default React.memo(TagSidebar, (prev, next) => !prev.permanent && !next.permanent && !prev.open && !next.open);

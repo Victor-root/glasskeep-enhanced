@@ -22,6 +22,7 @@ import { installStyleGuard } from "./safeStyle.js";
 import { marked as markedParser } from "marked";
 import { RENDER_EXTENSIONS } from "../components/richtext/richTextSchema.js";
 import { joinAdjacentLists } from "../components/richtext/extensions/JoinAdjacentLists.js";
+import { withListStarts } from "../components/richtext/extensions/ListNumbering.js";
 
 const marked =
   typeof markedParser === "function" ? { parse: markedParser } : markedParser;
@@ -56,12 +57,19 @@ function wrapRichDoc(doc) {
 }
 
 /** Serialize an envelope (or doc) for storage in `notes.content`. */
+// One string per doc object: the editor's doc of each key typed is serialized
+// by the note, then compared with what comes back, without a second pass.
+const serialized = new WeakMap();
+
 export function serializeRichContent(docOrEnvelope) {
+  if (docOrEnvelope && serialized.has(docOrEnvelope)) return serialized.get(docOrEnvelope);
   const envelope =
     docOrEnvelope && docOrEnvelope.format === RICH_FORMAT_NAME
       ? docOrEnvelope
       : wrapRichDoc(docOrEnvelope || emptyRichDoc());
-  return JSON.stringify(envelope);
+  const text = JSON.stringify(envelope);
+  if (docOrEnvelope && typeof docOrEnvelope === "object") serialized.set(docOrEnvelope, text);
+  return text;
 }
 
 /**
@@ -143,14 +151,34 @@ export function richDocToHTML(doc) {
     // A line break ending a block collapses in static HTML, where the
     // editor shows the empty line it opens (ProseMirror's trailing
     // break): add the same break so read mode keeps that line. Touching
-    // lists of a kind are shown as one, as the editor makes them.
+    // lists of a kind are shown as one, as the editor makes them, and
+    // ordered lists show the numbers the editor shows.
     const schema = getRenderSchema();
-    const node = joinAdjacentLists(new Transform(ProseMirrorNode.fromJSON(schema, doc))).doc;
+    const node = withListStarts(joinAdjacentLists(new Transform(ProseMirrorNode.fromJSON(schema, doc)))).doc;
     const raw = getHTMLFromFragment(node.content, schema).replace(/<br\s*\/?>(<\/(?:p|h[1-6])>)/g, "<br><br>$1");
     return DOMPurify.sanitize(raw, SANITIZE_CONFIG);
   } catch {
     return "";
   }
+}
+
+/** The font families a note's text is set in (the editor's font menu), each
+ *  with the text it shows in it: Map family -> text. Empty for content
+ *  that picks none. */
+export function contentFontTexts(content) {
+  const fonts = new Map();
+  if (typeof content !== "string" || !content.includes('"fontFamily"')) return fonts;
+  const walk = (node) => {
+    if (!node) return;
+    if (node.type === "text" && node.text) {
+      const family = node.marks?.find((m) => m.type === "textStyle" && m.attrs?.fontFamily)?.attrs.fontFamily;
+      if (family) fonts.set(family, (fonts.get(family) || "") + node.text);
+      return;
+    }
+    if (Array.isArray(node.content)) node.content.forEach(walk);
+  };
+  walk(parseRichDoc(content));
+  return fonts;
 }
 
 /** Walk a Tiptap doc and return a plain-text version (for previews / search). */

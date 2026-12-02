@@ -10,6 +10,7 @@ import { renderSafeMarkdown, linkifyContactsHTML } from "../../utils/markdown.js
 import { contentToHTML, serializeRichContent, isRichContent } from "../../utils/richText.js";
 import { parseAudioContent, totalClipsBytes } from "../../utils/audioNote.js";
 import { domSelectionToCleanPlainText } from "../../utils/richTextClipboard.js";
+import useStableCallback from "../../hooks/useStableCallback.js";
 
 // Outbound-only clipboard hook for the read-only viewer. Mirrors what
 // editorProps.clipboardTextSerializer does for the Tiptap editor:
@@ -56,11 +57,12 @@ const NoteViewContent = memo(function NoteViewContent({ html, noteViewRef }) {
  * Content area of the note modal: the body of each note type (text,
  * checklist, drawing, audio) in view or edit mode, and the inline
  * "Edited" stamp. NoteModal keys it by mode so switching between view,
- * edit and draw remounts it.
+ * edit and draw remounts it, faded in (`fadeIn`) once the note is open.
  */
 export default function NoteModalBody({
   mType,
   isDrawEdit,
+  fadeIn,
   isDrawView,
   isAudio,
   viewMode,
@@ -95,14 +97,18 @@ export default function NoteModalBody({
   // edited stamp
   editedStamp,
   modalScrollable,
+  attachments,
 }) {
   // Rendered HTML for view mode. Rich-format notes render through Tiptap's
   // generateHTML (also sanitized); legacy Markdown notes keep the old marked
   // pipeline so they look identical until the user edits and upgrades them.
+  // Only built in view mode: while editing, the body changes on every key and
+  // this HTML, rebuilt and sanitized each time, was never shown.
   const viewHtml = React.useMemo(() => {
+    if (!viewMode) return "";
     if (isRichContent(mBody)) return linkifyContactsHTML(contentToHTML(mBody));
     return linkifyContactsHTML(renderSafeMarkdown(mBody));
-  }, [mBody]);
+  }, [mBody, viewMode]);
 
   // Serialize a Tiptap doc from the editor back into the string shape that
   // mBody / autosave / sync expect. Centralised here so the two editor mount
@@ -114,6 +120,10 @@ export default function NoteModalBody({
     },
     [setMBody],
   );
+
+  // Same function from one render to the next, so the checklist (memoized)
+  // does not render all its rows again each time the note does.
+  const syncEntries = useStableCallback(syncChecklistItems);
 
   // Shared by the text note body and the draw note's text body.
   const richTextProps = {
@@ -144,7 +154,7 @@ export default function NoteModalBody({
 
   return (
     <div
-      className={`${isDrawEdit ? "flex-1 min-h-0 flex flex-col" : isDrawView ? "px-6 pt-3 pb-6 max-sm:px-4 max-sm:pt-1 max-sm:pb-4" : isAudio ? "flex-1 min-h-0 flex flex-col px-4 pt-2 pb-4 sm:px-5 sm:pt-3 sm:pb-5" : "px-6 pt-3 pb-12 max-sm:pt-1 max-sm:pb-4"} ${!isDrawEdit ? "modal-content-fade" : ""}`}
+      className={`${isDrawEdit ? "flex-1 min-h-0 flex flex-col" : isDrawView ? "px-6 pt-3 pb-6 max-sm:px-4 max-sm:pt-1 max-sm:pb-4" : isAudio ? "flex-1 min-h-0 flex flex-col px-4 pt-2 pb-4 sm:px-5 sm:pt-3 sm:pb-5" : "px-6 pt-3 pb-12 max-sm:pt-1 max-sm:pb-4"} ${fadeIn && !isDrawEdit ? "modal-content-fade" : ""}`}
       onClick={onClick}
     >
 
@@ -164,7 +174,7 @@ export default function NoteModalBody({
             <RichTextEditor
               key={activeId || "new"}
               {...richTextProps}
-              autoFocus={!activeId && !mTitle}
+              autoFocus={!noteId && !mTitle}
               minHeightClass="min-h-[160px]"
             />
           </div>
@@ -174,7 +184,7 @@ export default function NoteModalBody({
           <ChecklistEditor
             entries={mItems}
             setEntries={setMItems}
-            syncEntries={syncChecklistItems}
+            syncEntries={syncEntries}
             insertPosition={checklistInsertPosition}
             removeSectionBehavior={checklistRemoveSectionBehavior}
             noteId={noteId}
@@ -217,6 +227,8 @@ export default function NoteModalBody({
           {drawingPreview}
         </>
       )}
+
+      {attachments}
 
       {/* Audio bottom bar: storage gauge on the left (mirror of the
           "Edited:" stamp on the right). Always rendered so the

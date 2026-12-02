@@ -3,7 +3,6 @@ import { createPortal } from "react-dom";
 import Sheet from "../common/Sheet.jsx";
 import NoteTagPicker from "./NoteTagPicker.jsx";
 import { t } from "../../i18n";
-import { anchoredArrowLeft, anchoredArrowStyle } from "../../utils/anchoredPanel.js";
 
 // Tag button of the modal footer, with its count badge and the tag picker:
 // a dropdown under the button on desktop, a bottom sheet on phones.
@@ -63,6 +62,9 @@ export default function FooterTagButton({
       <button
         ref={modalTagBtnRef}
         className={`${btnClass} focus:outline-none`}
+        // The search field keeps the focus: its blur closes the dropdown
+        // 200 ms later, and a click held longer then reopened it.
+        onMouseDown={(e) => e.preventDefault()}
         onClick={() => {
           setModalTagFocused((v) => {
             if (!v) setTimeout(() => { if (isDesktop) modalTagInputRef.current?.focus(); }, 0);
@@ -93,26 +95,21 @@ export default function FooterTagButton({
         if (!rect) return null;
         const spaceBelow = window.innerHeight - rect.bottom;
         const dropUp = spaceBelow < 320;
-        const dropWidth = 260;
-        const dropLeft = Math.min(rect.left, window.innerWidth - dropWidth - 8);
-
-        const arrowLeft = anchoredArrowLeft(rect, dropLeft);
-        const arrowDir = dropUp ? "down" : "up";
+        const dropWidth = 284;
+        const dropLeft = Math.max(8, Math.min(rect.left, window.innerWidth - dropWidth - 8));
 
         return createPortal(
           <div
             ref={tagDropdownRef}
-            data-arrow={arrowDir}
             style={{
               position: "fixed",
               ...(dropUp
-                ? { bottom: window.innerHeight - rect.top + 6, left: dropLeft }
-                : { top: rect.bottom + 6, left: dropLeft }),
+                ? { bottom: window.innerHeight - rect.top + 8, left: dropLeft }
+                : { top: rect.bottom + 8, left: dropLeft }),
               width: dropWidth,
               zIndex: 99999,
-              ...anchoredArrowStyle(arrowLeft, arrowDir, dropWidth - 32),
             }}
-            className="gk-tag-popover rounded-2xl shadow-2xl bg-white dark:bg-gray-900 border border-indigo-100/80 dark:border-indigo-800/50 ring-1 ring-black/5 dark:ring-white/5"
+            className="gk-tag-popover gk-glass-pop"
           >
             <NoteTagPicker variant="popover" {...tagPickerProps} />
           </div>,

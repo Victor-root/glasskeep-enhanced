@@ -47,6 +47,10 @@ class SystemBars(
     // covering its lower half. Reported on API 30+ only (see recordInsets).
     private var keyboardInsetDp = 0.0
 
+    // While the keyboard slides, KeyboardFollower owns its height: the framework
+    // already reports the end position and must not reach the page early.
+    var keyboardAnimating = false
+
     // Theme colour last sent by the page (see ThemeBridge.onThemeColor). Null
     // until the page reports one; the window theme keeps the bars transparent
     // until then.
@@ -58,12 +62,30 @@ class SystemBars(
     private var barsScrim = 0f
     private var barsScrimAnimator: ValueAnimator? = null
 
-    /** Portrait edge-to-edge: the user option is on and the phone is upright.
-     *  The bars then stay transparent and the page draws behind them. */
+    // Set while the page shows a screen drawn behind the bars whatever the
+    // option: the sign-in screens, before the notes (setScreenEdgeToEdge).
+    private var screenEdgeToEdge = false
+
+    /** Portrait edge-to-edge: the user option is on, or the screen asks for
+     *  it, and the phone is upright. The bars then stay transparent and the
+     *  page draws behind them. */
     private fun isEdgeToEdgeActive(): Boolean =
-        activity.getSharedPreferences("glasskeep", Context.MODE_PRIVATE)
-            .getBoolean(KEY_EDGE_TO_EDGE_PORTRAIT, false) &&
+        (screenEdgeToEdge || edgeToEdgePortraitOption()) &&
             activity.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+
+    /** Settings → "Edge-to-edge in portrait", as stored on this phone. */
+    fun edgeToEdgePortraitOption(): Boolean =
+        activity.getSharedPreferences("glasskeep", Context.MODE_PRIVATE)
+            .getBoolean(KEY_EDGE_TO_EDGE_PORTRAIT, false)
+
+    /** The page's screen draws behind the bars whatever the option, until
+     *  it says otherwise. False when that was already so. */
+    fun setScreenEdgeToEdge(enabled: Boolean): Boolean {
+        if (screenEdgeToEdge == enabled) return false
+        screenEdgeToEdge = enabled
+        paint()
+        return true
+    }
 
     /** Settings → "Edge-to-edge in portrait". Stored natively so the bars
      *  are already right at the next cold start, before the page loads.
@@ -102,13 +124,18 @@ class SystemBars(
         safeAreaBottomDp = bars.bottom / density.toDouble()
         safeAreaLeftDp   = bars.left   / density.toDouble()
         safeAreaRightDp  = bars.right  / density.toDouble()
-        keyboardInsetDp  = ime / density.toDouble()
+        if (!keyboardAnimating) keyboardInsetDp = ime / density.toDouble()
     }
+
+    private var lastInjected: String? = null
 
     /** The system-bar state the page lays itself out against: the insets, the
      *  keyboard height, and data-gk-edge-to-edge on <html> while the bars are
-     *  transparent. */
-    fun injectInsets(webView: WebView) {
+     *  transparent. Unchanged, it is not sent again unless [force]d (a new
+     *  document, the end of a keyboard slide): the system re-dispatches the
+     *  same insets whenever the bars change, an open note recolouring them for
+     *  one, and each dispatch woke the page's layout code for nothing. */
+    fun injectInsets(webView: WebView, force: Boolean = false) {
         val js = """
             (function(){
               var d = document.documentElement;
@@ -123,7 +150,39 @@ class SystemBars(
               window.dispatchEvent(new Event('gk-android-insets'));
             })();
         """.trimIndent()
+        if (!force && js == lastInjected) return
+        lastInjected = js
         webView.evaluateJavascript(js, null)
+    }
+
+    /** The keyboard's slide as it starts, in CSS pixels. `startedAt` lets the
+     *  page catch up with the time this took to reach it. */
+    fun injectKeyboardSlide(webView: WebView, fromPx: Int, targetPx: Int, durationMs: Long, course: List<Float>) {
+        val density = activity.resources.displayMetrics.density.toDouble()
+        webView.evaluateJavascript(
+            "window.dispatchEvent(new CustomEvent('gk-keyboard-slide',{detail:" +
+                "{from:${fromPx / density},target:${targetPx / density},duration:$durationMs," +
+                "course:[${course.joinToString(",")}],startedAt:${System.currentTimeMillis()}}}))",
+            null,
+        )
+    }
+
+    /** One frame of the keyboard's slide: where it is now and where it is
+     *  heading, in CSS pixels. */
+    fun injectKeyboardFrame(webView: WebView, livePx: Int, targetPx: Int) {
+        val density = activity.resources.displayMetrics.density.toDouble()
+        keyboardInsetDp = livePx / density
+        webView.evaluateJavascript(
+            "window.dispatchEvent(new CustomEvent('gk-keyboard-frame',{detail:" +
+                "{live:$keyboardInsetDp,target:${targetPx / density}}}))",
+            null,
+        )
+    }
+
+    /** The slide is over: the page goes back to [injectInsets]'s resting state. */
+    fun settleKeyboard(webView: WebView, targetPx: Int) {
+        keyboardInsetDp = targetPx / activity.resources.displayMetrics.density.toDouble()
+        injectInsets(webView, force = true)
     }
 
     /** Lays the bar backgrounds over the system bars: the status bar along
@@ -213,9 +272,9 @@ class SystemBars(
     private fun isLight(color: Int): Boolean =
         (0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color)) / 255 > 0.5
 
-    private companion object {
+    companion object {
         const val KEY_EDGE_TO_EDGE_PORTRAIT = "edge_to_edge_portrait"
         // Matches the FAB overlay's fade (MobileCreateFab).
-        const val BARS_SCRIM_MS = 200L
+        private const val BARS_SCRIM_MS = 200L
     }
 }

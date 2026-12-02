@@ -3,6 +3,8 @@ package com.glasskeep.app
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -12,6 +14,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.ServiceWorkerClient
 import android.webkit.ServiceWorkerController
+import android.webkit.SslErrorHandler
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -25,11 +28,15 @@ import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.browser.customtabs.CustomTabsIntent
 import com.glasskeep.app.net.CleartextPolicy
+import com.glasskeep.app.net.ServerCheck
+import com.glasskeep.app.net.checkGlassKeepServer
+import com.glasskeep.app.net.TrustedCertificate
 import com.glasskeep.app.reminders.RemindersBridge
 import com.glasskeep.app.ui.ChangeServerDialog
 import com.glasskeep.app.ui.isDarkMode
 import com.glasskeep.app.ui.isTelevision
 import com.glasskeep.app.update.UpdatePrompts
+import com.glasskeep.app.webview.AttachmentOpener
 import com.glasskeep.app.webview.FileChooser
 import com.glasskeep.app.webview.MediaCapturePermissions
 import com.glasskeep.app.webview.SystemBars
@@ -42,14 +49,16 @@ class WebViewActivity : AppCompatActivity() {
     private lateinit var swipeRefresh: androidx.swiperefreshlayout.widget.SwipeRefreshLayout
     private lateinit var systemBars: SystemBars
     private lateinit var webAuthnBridge: WebAuthnBridge
-    // Debug builds only, see NetDebug.
+    // Debug builds only, see NetDebug and PerfDebug.
     private var netDebug: NetDebug? = null
+    private var perfDebug: PerfDebug? = null
 
     // Reminder notification deep-link: the target note id (from a tap) plus a
     // flag for whether the web app has finished loading, so we only fire the
     // window.__glasskeepOpenNote hook when the page can actually handle it.
     private var pendingOpenNoteId: String? = null
     private var pageLoaded = false
+    private var backdropSettled = false
 
     // The server address this screen was opened on.
     private lateinit var appUrl: String
@@ -72,6 +81,7 @@ class WebViewActivity : AppCompatActivity() {
     private val mediaCapturePermissions = MediaCapturePermissions(this)
 
     private val downloads = WebDownloads(this)
+    private val attachmentOpener = AttachmentOpener(this)
 
     /** Called from JavaScript for theme-color sync and server change */
     inner class ThemeBridge {
@@ -85,6 +95,29 @@ class WebViewActivity : AppCompatActivity() {
         @JavascriptInterface
         fun onNavBarColor(hexColor: String) {
             runOnUiThread { systemBars.setNavBarColor(hexColor) }
+        }
+
+        /** An attached file, opened in the phone's app for its type. */
+        @JavascriptInterface
+        fun openFile(url: String, name: String, mimeType: String) {
+            runOnUiThread { attachmentOpener.open(url, name, mimeType) }
+        }
+
+        /** An attached file, saved under its own name. */
+        @JavascriptInterface
+        fun downloadFile(url: String, name: String, mimeType: String) {
+            runOnUiThread { downloads.downloadNamed(url, name, mimeType) }
+        }
+
+        /** A file saved where the user picks (the notes backup). */
+        @JavascriptInterface
+        fun downloadFileAs(url: String, name: String, mimeType: String) {
+            runOnUiThread { downloads.downloadNamedAs(url, name, mimeType) }
+        }
+
+        @JavascriptInterface
+        fun saveBlobFileAs(base64Data: String, filename: String, mimeType: String) {
+            downloads.saveBlobFileAs(base64Data, filename, mimeType)
         }
 
         /** Off while the page draws its own scrollbar, under its header,
@@ -106,6 +139,19 @@ class WebViewActivity : AppCompatActivity() {
         fun setEdgeToEdgePortrait(enabled: Boolean) {
             runOnUiThread {
                 if (systemBars.setEdgeToEdgePortrait(enabled)) injectSafeAreaInsets()
+            }
+        }
+
+        /** The edge-to-edge option stored on this phone, for the page to
+         *  start from before it has a value of its own. */
+        @JavascriptInterface
+        fun isEdgeToEdgePortrait(): Boolean = systemBars.edgeToEdgePortraitOption()
+
+        /** The sign-in screens: drawn behind the bars whatever the option. */
+        @JavascriptInterface
+        fun setScreenEdgeToEdge(enabled: Boolean) {
+            runOnUiThread {
+                if (systemBars.setScreenEdgeToEdge(enabled)) injectSafeAreaInsets()
             }
         }
 
@@ -166,6 +212,27 @@ class WebViewActivity : AppCompatActivity() {
         @JavascriptInterface
         fun isAndroidTV(): Boolean = isTelevision(this@WebViewActivity)
 
+        /** Back on the TV viewer's first screen, with nothing left to
+         *  close: the app closes, as any TV app does. */
+        @JavascriptInterface
+        fun exitApp() {
+            runOnUiThread { finish() }
+        }
+
+        /** Opens the keyboard on the page's focused field. The TV viewer
+         *  keeps its fields closed until OK is pressed on them, and a
+         *  WebView field only opens the keyboard on its own when it gains
+         *  the focus. */
+        @JavascriptInterface
+        fun showKeyboard() {
+            runOnUiThread {
+                val imm = getSystemService(android.view.inputmethod.InputMethodManager::class.java) ?: return@runOnUiThread
+                // The field was read-only when the input connection was made.
+                imm.restartInput(webView)
+                imm.showSoftInput(webView, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+            }
+        }
+
         /** Opens the single sign-on provider. Only an authorization URL
          *  that returns to this server's callback is accepted. */
         @JavascriptInterface
@@ -193,11 +260,11 @@ class WebViewActivity : AppCompatActivity() {
     }
 
     /** Hands the page its system-bar state (see SystemBars.injectInsets). */
-    private fun injectSafeAreaInsets() {
+    private fun injectSafeAreaInsets(force: Boolean = false) {
         // Skip injection if the WebView hasn't loaded any page yet: evaluating JS
         // before there's a document just queues a useless call.
         if (!this::webView.isInitialized) return
-        systemBars.injectInsets(webView)
+        systemBars.injectInsets(webView, force)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -264,6 +331,10 @@ class WebViewActivity : AppCompatActivity() {
         }
 
         webView = findViewById(R.id.webview)
+        // Transparent until the page paints its own backdrop: the window's
+        // (Theme.GlassKeep.Web) shows through instead of a white frame.
+        // Made opaque again once it has (settleBackdrop).
+        webView.setBackgroundColor(Color.TRANSPARENT)
 
         // Pull-to-refresh
         swipeRefresh = findViewById(R.id.swipe_refresh)
@@ -317,6 +388,12 @@ class WebViewActivity : AppCompatActivity() {
             injectSafeAreaInsets()
             insets
         }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            androidx.core.view.ViewCompat.setWindowInsetsAnimationCallback(
+                webView,
+                com.glasskeep.app.webview.KeyboardFollower(webView, systemBars),
+            )
+        }
 
         webView.apply {
             addJavascriptInterface(ThemeBridge(), "AndroidTheme")
@@ -344,6 +421,10 @@ class WebViewActivity : AppCompatActivity() {
                 netDebug = NetDebug(this@WebViewActivity, origin).also {
                     it.start()
                     addJavascriptInterface(it.Bridge(), NetDebug.JS_INTERFACE_NAME)
+                }
+                perfDebug = PerfDebug(this@WebViewActivity).also {
+                    it.start()
+                    addJavascriptInterface(it.Bridge(), PerfDebug.JS_INTERFACE_NAME)
                 }
             }
 
@@ -481,7 +562,25 @@ class WebViewActivity : AppCompatActivity() {
                     // listener firing at the right moment relative to
                     // navigation — the page might mount on top of stale
                     // (or zero) values otherwise.
-                    injectSafeAreaInsets()
+                    injectSafeAreaInsets(force = true)
+                }
+
+                // A certificate Android does not trust is accepted when it is
+                // the one the user trusted for this server. Another one on
+                // the server itself sends the user back to the setup screen,
+                // where it is shown to them.
+                override fun onReceivedSslError(
+                    view: WebView,
+                    handler: SslErrorHandler,
+                    error: android.net.http.SslError,
+                ) {
+                    if (TrustedCertificate.matches(this@WebViewActivity, error.url, error.certificate)) {
+                        handler.proceed()
+                        return
+                    }
+                    handler.cancel()
+                    if (BuildConfig.DEBUG_TOOLS) NetDebug.log("certificate refused (${error.primaryError}) on ${error.url}")
+                    if (isAppHost(Uri.parse(error.url))) backToSetup(serverSilent = false)
                 }
 
                 override fun onReceivedError(
@@ -491,6 +590,10 @@ class WebViewActivity : AppCompatActivity() {
                 ) {
                     super.onReceivedError(view, request, error)
                     if (BuildConfig.DEBUG_TOOLS) NetDebug.log("load error ${error.errorCode} ${error.description} on ${request.method} ${request.url.path} (main frame: ${request.isForMainFrame})")
+                    // The app's page itself could not be loaded, with no
+                    // offline copy to stand in: the setup screen says so
+                    // instead of the WebView's bare error page.
+                    if (request.isForMainFrame && isAppHost(request.url)) backToSetup(serverSilent = true)
                 }
 
                 override fun onReceivedHttpError(
@@ -500,6 +603,12 @@ class WebViewActivity : AppCompatActivity() {
                 ) {
                     super.onReceivedHttpError(view, request, errorResponse)
                     if (BuildConfig.DEBUG_TOOLS) NetDebug.log("HTTP ${errorResponse.statusCode} on ${request.method} ${request.url.path}")
+                }
+
+                override fun onPageCommitVisible(view: WebView, pageUrl: String?) {
+                    super.onPageCommitVisible(view, pageUrl)
+                    backdropSettled = true
+                    settleBackdrop()
                 }
 
                 override fun onPageFinished(view: WebView, pageUrl: String?) {
@@ -518,7 +627,7 @@ class WebViewActivity : AppCompatActivity() {
                     )
                     // Page start can run before the new document exists, so the
                     // system-bar insets are pushed again now that the page has loaded.
-                    injectSafeAreaInsets()
+                    injectSafeAreaInsets(force = true)
                     // Watch <meta name="theme-color"> for status/nav bar sync
                     view.evaluateJavascript("""
                         (function(){
@@ -563,13 +672,10 @@ class WebViewActivity : AppCompatActivity() {
 
             loadUrl(ssoReturnUrl(intent) ?: url)
         }
+        handler.postDelayed(silentServerWatch, SILENT_SERVER_WAIT_MS)
 
         // Handle gesture back navigation (swipe back)
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                webView.evaluateJavascript("window.history.back()", null)
-            }
-        })
+        onBackPressedDispatcher.addCallback(this, backCallback)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -581,6 +687,44 @@ class WebViewActivity : AppCompatActivity() {
         // Portrait edge-to-edge follows the orientation.
         systemBars.paint()
         injectSafeAreaInsets()
+        if (backdropSettled) settleBackdrop()
+    }
+
+    private fun isAppHost(uri: Uri): Boolean = uri.host.equals(Uri.parse(appUrl).host, ignoreCase = true)
+
+    /** Back to the setup screen on the stored address: for its certificate
+     *  to be examined there, or, [serverSilent], because it did not answer. */
+    private fun backToSetup(serverSilent: Boolean) {
+        if (isFinishing) return
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_CHECK_SERVER, true)
+                .putExtra(MainActivity.EXTRA_SERVER_SILENT, serverSilent)
+        )
+        finish()
+    }
+
+    /** Still nothing on screen a while after start: the server is asked
+     *  directly whether it answers. An address nothing answers at (a home
+     *  server's local one, away from home) only fails the page after more
+     *  than a minute on a blank screen. */
+    private val silentServerWatch = Runnable {
+        if (backdropSettled || isFinishing) return@Runnable
+        val base = Uri.parse(appUrl).buildUpon().clearQuery().fragment(null).build().toString().trimEnd('/')
+        Thread {
+            val silent = checkGlassKeepServer(applicationContext, base) == ServerCheck.Unreachable
+            if (BuildConfig.DEBUG_TOOLS) NetDebug.log("no page after ${SILENT_SERVER_WAIT_MS} ms, server answers: ${!silent}")
+            if (silent) runOnUiThread { if (!backdropSettled) backToSetup(serverSilent = true) }
+        }.start()
+    }
+
+    /** Once the page shows, the WebView and the window behind it go back to
+     *  one plain opaque colour, the page backdrop's, instead of blending
+     *  every frame of the page over the window's gradient. */
+    private fun settleBackdrop() {
+        val color = getColor(R.color.app_backdrop)
+        webView.setBackgroundColor(color)
+        window.setBackgroundDrawable(ColorDrawable(color))
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -592,7 +736,24 @@ class WebViewActivity : AppCompatActivity() {
             pendingOpenNoteId = it
             maybeDispatchOpenNote()
         }
-        ssoReturnUrl(intent)?.let { webView.loadUrl(it) }
+        deliverSsoOutcome(intent)
+    }
+
+    /** A sign-on outcome reaching the running app goes to the open page,
+     *  which signs in where it stands: reloading it with the outcome made
+     *  the sign-in page blank out and come in again before the notes. A
+     *  page without that hook (an older server) is reloaded as before. The
+     *  outcome is only [A-Za-z0-9_=-] (SsoReturnActivity), safe in quotes. */
+    private fun deliverSsoOutcome(intent: Intent) {
+        val outcome = intent.getStringExtra(EXTRA_SSO_OUTCOME) ?: return
+        val reload = { ssoReturnUrl(intent)?.let { webView.loadUrl(it) } }
+        if (!pageLoaded) {
+            reload()
+            return
+        }
+        webView.evaluateJavascript(
+            "window.__gkSsoReturn ? window.__gkSsoReturn('$outcome') === true : false"
+        ) { delivered -> if (delivered != "true") reload() }
     }
 
     /** The web app's address that finishes single sign-on, when [intent]
@@ -655,6 +816,25 @@ class WebViewActivity : AppCompatActivity() {
         }
     }
 
+    private val backCallback = object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() = goBack()
+    }
+
+    /** Back closes what the page opened: it pushes a history entry of its
+     *  own for each (an overlay, the TV's root marker) and handles Back on
+     *  it. On a plain entry nothing is left to close, so Back does what it
+     *  does in any app: it leaves. */
+    private fun goBack() {
+        webView.evaluateJavascript(
+            "(function(){if(history.state==null)return false;history.back();return true})()"
+        ) { handled ->
+            if (handled == "true") return@evaluateJavascript
+            backCallback.isEnabled = false
+            onBackPressedDispatcher.onBackPressed()
+            backCallback.isEnabled = true
+        }
+    }
+
     private val handler = Handler(Looper.getMainLooper())
     private var backHeld = false
     private var dialogShown = false
@@ -689,9 +869,7 @@ class WebViewActivity : AppCompatActivity() {
         if (keyCode == android.view.KeyEvent.KEYCODE_BACK) {
             handler.removeCallbacks(longBackRunnable)
             backHeld = false
-            if (!dialogShown) {
-                webView.evaluateJavascript("window.history.back()", null)
-            }
+            if (!dialogShown) goBack()
             dialogShown = false
             return true
         }
@@ -714,7 +892,9 @@ class WebViewActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(silentServerWatch)
         netDebug?.stop()
+        perfDebug?.stop()
         if (this::systemBars.isInitialized) systemBars.release()
         super.onDestroy()
     }
@@ -751,5 +931,9 @@ class WebViewActivity : AppCompatActivity() {
         // Single sign-on outcome as a query string, from SsoReturnActivity.
         const val EXTRA_SSO_OUTCOME = "ssoOutcome"
         private const val SSO_CALLBACK_PATH = "/api/auth/oidc/callback"
+
+        // Long enough for a slow connection to show the page, or the
+        // offline copy to show at once.
+        private const val SILENT_SERVER_WAIT_MS = 6000L
     }
 }
