@@ -149,6 +149,13 @@ export default function App() {
   const [tagFilter, setTagFilter] = useState(null); // null = all, ALL_IMAGES = only notes with images
   const tagFilterRef = useRef(tagFilter);
   const [activeTagFilters, setActiveTagFilters] = useState([]); // multi-tag filter
+  // The header logo: back to All notes from a tag, a view or a search.
+  const showAllNotes = () => {
+    setTagFilter(null);
+    setActiveTagFilters([]);
+    setSearch("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [desktopSidebarHidden, setDesktopSidebarHidden] = useState(false);
   const {
@@ -1269,6 +1276,7 @@ export default function App() {
             setSidebarOpen(true);
           }
         }}
+        onShowAllNotes={showAllNotes}
         activeTagFilter={tagFilter}
         activeTagFilters={activeTagFilters}
         sidebarPermanent={alwaysShowSidebarOnWide && windowWidth >= sidebarBreakpoint && !isMobileDevice && !desktopSidebarHidden}

@@ -94,6 +94,7 @@ export default function NotesHeader({
   sectionLabel,
   SectionIcon,
   openSidebar,
+  onShowAllNotes,
   isLandscapeMobile,
   isMobile,
   qrQuickEnabled = false,
@@ -108,6 +109,18 @@ export default function NotesHeader({
 }) {
   const { branding } = useBranding();
   const appName = branding.appName || DEFAULT_APP_NAME;
+  // The logo and the app name take back to All notes.
+  const homeButton = (children, extra = "", label) => (
+    <button
+      type="button"
+      onClick={onShowAllNotes}
+      className={`cursor-pointer rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${extra}`}
+      data-tooltip={t("allNotes")}
+      aria-label={label}
+    >
+      {children}
+    </button>
+  );
 
   // Header instance-lock: shown only for admins on an encryption-enabled
   // server. POST /api/instance/lock is admin-only, so a non-admin tap would
@@ -241,10 +254,10 @@ export default function NotesHeader({
           {/* App logo — custom logo (single src, no srcSet so it isn't
               overridden by the bundled 2x/3x defaults) or the bundled
               favicon with its retina set. */}
-          {branding.logo ? (
+          {homeButton(branding.logo ? (
             <img
               src={branding.logo}
-              alt={appName}
+              alt=""
               className="h-7 w-7 select-none pointer-events-none object-contain"
               draggable="false"
             />
@@ -252,15 +265,15 @@ export default function NotesHeader({
             <img
               src="/favicon-32x32.png"
               srcSet="/pwa-192.png 2x, /pwa-512.png 3x"
-              alt={appName}
+              alt=""
               className="h-7 w-7 rounded-xl shadow-sm select-none pointer-events-none"
               draggable="false"
             />
-          )}
+          ), "shrink-0 p-1 -m-1", t("allNotes"))}
 
           {/* Mobile: stacked name + badge */}
           <div className={`flex flex-col ${mobileOnly} leading-tight relative`}>
-            <h1 className="text-lg font-bold">{appName}</h1>
+            <h1 className="text-lg font-bold">{homeButton(appName, "text-left")}</h1>
             <span className="text-xs font-medium text-[var(--gk-chrome-accent)] flex items-center gap-1 max-w-[160px]">
               <span className="shrink-0 w-3 h-3 [&>svg]:w-3 [&>svg]:h-3"><SectionIcon /></span>
               <span className="truncate">{sectionLabel}</span>
@@ -276,7 +289,7 @@ export default function NotesHeader({
               input down to a few characters ("Reche..."). The section
               badge is the more informative anchor of the two and stays. */}
           <h1 className={`hidden xl:block text-2xl sm:text-3xl font-bold ${isLandscapeMobile ? "!hidden" : ""}`}>
-            {appName}
+            {homeButton(appName)}
           </h1>
           <span className={`hidden xl:inline-block h-6 w-px bg-slate-400/60 dark:bg-gray-600 mx-1 ${isLandscapeMobile ? "!hidden" : ""}`} />
           <span className={`${desktopOnly} text-base font-medium px-3 py-1 rounded-lg bg-[var(--gk-accent-soft-bg)] text-[var(--gk-chrome-accent)] border border-[var(--gk-accent-soft-border)] items-center gap-1.5 max-w-[200px]`}>
