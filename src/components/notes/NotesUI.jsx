@@ -43,6 +43,7 @@ function NotesUI({
   headerBtnRef,
   // new for sidebar
   openSidebar,
+  onShowAllNotes,
   activeTagFilter,
   activeTagFilters = [],
   sidebarPermanent,
@@ -234,6 +235,7 @@ function NotesUI({
         sectionLabel={sectionLabel}
         SectionIcon={SectionIcon}
         openSidebar={openSidebar}
+        onShowAllNotes={onShowAllNotes}
         notificationBellDesktop={notificationBellDesktop}
         notificationBellMobile={notificationBellMobile}
       />
