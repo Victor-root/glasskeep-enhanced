@@ -47,12 +47,15 @@ html.dark .gk-notif-bell-dot {
   overflow: hidden;
   animation: gkNotifCenterIn 180ms ease-out both;
 }
-/* Settings / Admin side panels: a subtly theme-tinted surface on desktop
-   (--gk-panel-bg follows the active theme, light + dark), but the flat header
-   colour (--gk-statusbar) on phones so the whole panel matches the chrome.
-   Background lives here (not inline) so the media query can win. */
+/* Settings / Admin side panels: the header's colours, light + dark and in
+   every theme: on desktop its tint over an opaque base, on phones the flat
+   header colour (--gk-statusbar). Background lives here (not inline) so the
+   media query can win. */
 .gk-side-panel {
-  background-color: var(--gk-panel-bg);
+  background:
+    linear-gradient(180deg, var(--gk-statusbar) 0, transparent 72px),
+    linear-gradient(100deg, var(--gk-chrome-1) 0%, var(--gk-chrome-2) 52%, var(--gk-chrome-3) 100%),
+    var(--gk-chrome-solid);
   /* Hard guard against any horizontal overflow leaking out of the panel
      (e.g. a long label). overflow-x:clip + the default overflow-y:visible is
      a valid combo that, unlike overflow-x:hidden, does NOT promote the Y axis
