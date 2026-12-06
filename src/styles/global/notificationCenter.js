@@ -25,7 +25,7 @@ html.dark .gk-notif-bell-dot {
   box-shadow: 0 0 0 2px rgba(28, 28, 34, 0.98);
 }
 
-/* Notification center popover — near-opaque white surface so the
+/* Notification center popover — the header's colours, opaque so the
    coloured app background does not tint the panel. A faint blur
    (8 px only) adds just enough depth without pulling vivid colours
    from behind the sheet. No saturate() to prevent the pink/lavender
@@ -34,7 +34,7 @@ html.dark .gk-notif-bell-dot {
   z-index: 75;
   color: #1d1d1f;
   border-radius: 14px;
-  background: #f9f6ff;
+  background: var(--gk-chrome-fill);
   border: 1px solid rgba(0, 0, 0, 0.08);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -52,10 +52,7 @@ html.dark .gk-notif-bell-dot {
    header colour (--gk-statusbar). Background lives here (not inline) so the
    media query can win. */
 .gk-side-panel {
-  background:
-    linear-gradient(180deg, var(--gk-statusbar) 0, transparent 72px),
-    linear-gradient(100deg, var(--gk-chrome-1) 0%, var(--gk-chrome-2) 52%, var(--gk-chrome-3) 100%),
-    var(--gk-chrome-solid);
+  background: var(--gk-chrome-fill);
   /* Hard guard against any horizontal overflow leaking out of the panel
      (e.g. a long label). overflow-x:clip + the default overflow-y:visible is
      a valid combo that, unlike overflow-x:hidden, does NOT promote the Y axis
@@ -68,6 +65,7 @@ html.dark .gk-notif-bell-dot {
 /* Desktop sync status popover: the same outer drop shadow as .gk-notif-center
    so both header popovers read identically. */
 .gk-sync-sheet {
+  background: var(--gk-chrome-fill);
   box-shadow:
     0 4px 6px -1px rgba(15, 23, 42, 0.07),
     0 10px 28px -4px rgba(15, 23, 42, 0.12);
@@ -94,7 +92,6 @@ html.dark .gk-sync-sheet__header::after {
 }
 html.dark .gk-notif-center {
   color: #f0f0f5;
-  background: rgba(28, 28, 38, 0.96);
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow:
     0 4px 6px -1px rgba(0, 0, 0, 0.30),
@@ -204,16 +201,11 @@ html.dark .gk-notif-center__close:hover { background: rgba(255,255,255,0.08); }
    into a transparent passthrough. Same look on desktop and on the
    mobile sheet. */
 
-/* Very faint lilac wash so the header reads as a GlassKeep surface
-   without being branded-loud. Hard 1 px bottom separator is dropped
-   in favour of a soft fade below. */
+/* The panel's own colours show through. Hard 1 px bottom separator is
+   dropped in favour of a soft fade below. */
 .gk-notif-center__header {
   position: relative;
-  background: linear-gradient(180deg, rgba(248, 246, 255, 0.96), rgba(249, 246, 255, 0.88));
   border-bottom: none;
-}
-html.dark .gk-notif-center__header {
-  background: linear-gradient(180deg, rgba(32, 30, 42, 0.96), rgba(28, 28, 38, 0.90));
 }
 
 /* Soft 6 px bottom fade that bleeds into the list — no hard line. */

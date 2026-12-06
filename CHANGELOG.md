@@ -7,7 +7,7 @@
 - ⌨️ **Choose where the cursor goes in a new note** (issue #38): in Settings → Notes, *Cursor in a new note* puts it in the title or in the text (the default), for a text note or a checklist.
 
 ### 🔄 Changed
-- **Settings and Admin panels take the header's colours** on desktop, as they already did on phones.
+- **Settings and Admin panels, notifications and sync status take the header's colours** on desktop, as they already did on phones.
 
 ### 🐛 Fixed
 - **A new numbered list starts at 1** (issue #36): made with the toolbar button or Ctrl+Shift+7 after a title or any text, it continued the list above. Type "4. " to go on from a list on purpose.

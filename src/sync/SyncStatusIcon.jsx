@@ -476,7 +476,7 @@ export default function SyncStatusIcon({ dark, syncStatus, onSyncNow, syncDropdo
         <div
           ref={menuRef}
           className={`gk-sync-sheet absolute top-12 right-0 min-w-[280px] max-w-[340px] z-[1100] border rounded-lg overflow-hidden ${
-            dark ? "bg-[#222] border-gray-700 text-gray-100" : "bg-[#f9f6ff] border-gray-200 text-gray-800"
+            dark ? "border-gray-700 text-gray-100" : "border-gray-200 text-gray-800"
           }`}
           onClick={(e) => e.stopPropagation()}
         >
