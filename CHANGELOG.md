@@ -4,6 +4,12 @@
 
 ### ➕ Added
 - 🏠 **The logo takes you back to All notes** (issue #37): click the logo or the app name, on a computer or a phone, to leave a tag, the archive, the trash or a search for the full list of notes.
+- ⌨️ **Choose where the cursor goes in a new note** (issue #38): in Settings → Notes, *Cursor in a new note* puts it in the title or in the text (the default), for a text note or a checklist.
+
+### 🔄 Changed
+- **Settings and Admin panels, notifications and sync status take the header's colours** on desktop, as they already did on phones.
+- **The sync status says "saved to the server"** instead of "saved to cloud".
+- **Selection mode eases the content down and back up** at the top of the page, instead of making it jump.
 
 ### 🐛 Fixed
 - **A new numbered list starts at 1** (issue #36): made with the toolbar button or Ctrl+Shift+7 after a title or any text, it continued the list above. Type "4. " to go on from a list on purpose.

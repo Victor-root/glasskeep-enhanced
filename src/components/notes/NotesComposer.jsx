@@ -42,7 +42,7 @@ export default function NotesComposer({
     <>
       {/* AI Response Box */}
       {aiAssistantEnabled && (aiResponse || isAiLoading) && (
-        <div className="px-4 sm:px-6 md:px-8 lg:px-12 mb-6">
+        <div data-multi-shift className="px-4 sm:px-6 md:px-8 lg:px-12 mb-6">
           <div className="max-w-2xl mx-auto glass-card rounded-xl shadow-lg p-5 border border-indigo-500/30 relative bg-gradient-to-br from-indigo-50/50 to-purple-50/50 dark:from-indigo-950/30 dark:to-purple-950/30">
             {isAiLoading && (
               <div
@@ -112,7 +112,7 @@ export default function NotesComposer({
 
       {/* Composer — hidden in trash and archive views */}
       {activeTagFilter !== "TRASHED" && activeTagFilter !== "ARCHIVED" && (
-      <div className="px-4 sm:px-6 md:px-8 lg:px-12">
+      <div data-multi-shift={isDesktop ? "" : undefined} className="px-4 sm:px-6 md:px-8 lg:px-12">
         {isDesktop ? (
           // Wider wrapper for the desktop creation buttons so adding the 4th
           // (audio) button doesn't shrink the original three. max-w-4xl

@@ -627,7 +627,7 @@ loginUnexpectedError: "Impossible de se connecter. Vérifiez votre réseau et r�
   photoRemoved: "Photo supprimée",
 
   // Sync status
-  syncStatusSynced: "Tout est sauvegardé dans le cloud",
+  syncStatusSynced: "Tout est sauvegardé sur le serveur",
   syncStatusPending: "Modifications locales en attente",
   syncStatusSyncing: "Synchronisation en cours...",
   syncStatusOffline: "Serveur indisponible, sauvegardé localement",
@@ -1064,6 +1064,10 @@ loginUnexpectedError: "Impossible de se connecter. Vérifiez votre réseau et r�
   pasteBehaviorPlain: "Texte brut",
   pasteBehaviorRichDesc: "Ctrl+V conserve la mise en forme des sources comme Word ou les pages web. Ctrl+Shift+V colle toujours en texte brut.",
   pasteBehaviorPlainDesc: "Ctrl+V supprime toujours la mise en forme et colle en texte brut, comme Ctrl+Shift+V.",
+  newNoteFocus: "Curseur dans une nouvelle note",
+  newNoteFocusDesc: "Où le curseur se place quand vous créez une note texte ou une liste.",
+  newNoteFocusTitle: "Titre",
+  newNoteFocusText: "Texte",
 
   // Affordances de lien en mode édition (uniquement si « mode lecture » est désactivé)
   openLink: "Ouvrir",

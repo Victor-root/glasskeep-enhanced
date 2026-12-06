@@ -62,6 +62,7 @@ export default function useUserPreferences(token) {
   const [edgeToEdgePortrait, setEdgeToEdgePortrait] = useState(PREFERENCES.edgeToEdgePortrait.read);
   const [editorToolbarMode, setEditorToolbarMode] = useState(PREFERENCES.editorToolbarMode.read);
   const [pasteMode, setPasteMode] = useState(PREFERENCES.pasteMode.read);
+  const [newNoteFocus, setNewNoteFocus] = useState(PREFERENCES.newNoteFocus.read);
   const [notificationsPosition, setNotificationsPosition] = useState(PREFERENCES.notificationsPosition.read);
   const [notificationsPositionMobile, setNotificationsPositionMobile] = useState(PREFERENCES.notificationsPositionMobile.read);
   const [notificationsSound, setNotificationsSound] = useState(PREFERENCES.notificationsSound.read);
@@ -114,6 +115,7 @@ export default function useUserPreferences(token) {
     edgeToEdgePortrait: setEdgeToEdgePortrait,
     editorToolbarMode: setEditorToolbarMode,
     pasteMode: setPasteMode,
+    newNoteFocus: setNewNoteFocus,
     notificationsPosition: setNotificationsPosition,
     notificationsPositionMobile: setNotificationsPositionMobile,
     notificationsSound: setNotificationsSound,
@@ -204,6 +206,7 @@ export default function useUserPreferences(token) {
   useSyncedPreference("checklistRemoveSectionBehavior", checklistRemoveSectionBehavior, sync);
   useSyncedPreference("editorToolbarMode", editorToolbarMode, sync);
   useSyncedPreference("pasteMode", pasteMode, sync);
+  useSyncedPreference("newNoteFocus", newNoteFocus, sync);
   useSyncedPreference("notificationsPosition", notificationsPosition, sync);
   useSyncedPreference("notificationsPositionMobile", notificationsPositionMobile, sync);
   useSyncedPreference("notificationsSound", notificationsSound, sync);
@@ -251,6 +254,7 @@ export default function useUserPreferences(token) {
     edgeToEdgePortrait, setEdgeToEdgePortrait,
     editorToolbarMode, setEditorToolbarMode,
     pasteMode, setPasteMode,
+    newNoteFocus, setNewNoteFocus,
     notificationsPosition, setNotificationsPosition,
     notificationsPositionMobile, setNotificationsPositionMobile,
     notificationsSound, setNotificationsSound,

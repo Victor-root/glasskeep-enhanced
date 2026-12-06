@@ -244,9 +244,9 @@ function NotesUI({
           height when multi-select is active. The dock itself stays
           position:fixed so it follows the user's scroll, but at the top
           of the page the dock would otherwise overlap the 3 creation
-          buttons (text/checklist/draw). The padding-top transition
-          slides the content down smoothly when entering multiMode and
-          back up on exit. */}
+          buttons (text/checklist/draw). The padding flips at once and
+          useMultiSelect eases the blocks marked data-multi-shift into
+          place. */}
       <div
         className="multi-select-content-shim notes-scroll-area"
         data-multimode={multiMode ? "true" : undefined}

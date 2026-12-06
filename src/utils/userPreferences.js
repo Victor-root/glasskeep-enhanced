@@ -154,6 +154,12 @@ export const PREFERENCES = {
   },
   // Default Ctrl+V in the rich-text editor: "rich" keeps the clipboard's
   // formatting, "plain" strips it. Ctrl+Shift+V is always plain.
+  // Where the cursor goes in a new text note or checklist.
+  newNoteFocus: {
+    read: () => (stored("newNoteFocus") === "title" ? "title" : "text"),
+    parse: oneOf(["title", "text"]),
+    save: (v) => store("newNoteFocus", v),
+  },
   pasteMode: {
     read: () => (stored("pasteMode") === "plain" ? "plain" : "rich"),
     parse: oneOf(["rich", "plain"]),

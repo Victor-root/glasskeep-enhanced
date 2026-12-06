@@ -51,6 +51,8 @@ function SettingsPanel({
   setEditorToolbarMode,
   pasteMode,
   setPasteMode,
+  newNoteFocus,
+  setNewNoteFocus,
   notificationsPosition,
   setNotificationsPosition,
   notificationsPositionMobile,
@@ -285,6 +287,8 @@ function SettingsPanel({
               setTypographyModalOpen={setTypographyModalOpen}
               pasteMode={pasteMode}
               setPasteMode={setPasteMode}
+              newNoteFocus={newNoteFocus}
+              setNewNoteFocus={setNewNoteFocus}
               checklistInsertPosition={checklistInsertPosition}
               setChecklistInsertPosition={setChecklistInsertPosition}
               checklistRemoveSectionBehavior={checklistRemoveSectionBehavior}

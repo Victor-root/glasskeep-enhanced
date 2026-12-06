@@ -14,6 +14,8 @@ export default function NotesSettingsSection({
   setTypographyModalOpen,
   pasteMode,
   setPasteMode,
+  newNoteFocus,
+  setNewNoteFocus,
   checklistInsertPosition,
   setChecklistInsertPosition,
   checklistRemoveSectionBehavior,
@@ -48,7 +50,7 @@ export default function NotesSettingsSection({
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 px-3">
         <div className="flex items-center gap-3 min-w-0">
-          <RowIcon icon={TI.Heading} />
+          <RowIcon icon={TI.Pencil} />
           <div className="min-w-0">
             <div className="font-medium">{t("editorToolbarMode")}</div>
             <div className="text-sm text-gray-500">
@@ -136,6 +138,31 @@ export default function NotesSettingsSection({
           >
             {t("pasteBehaviorPlain")}
           </button>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 px-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <RowIcon icon={TI.Pencil} />
+          <div className="min-w-0">
+            <div className="font-medium">{t("newNoteFocus")}</div>
+            <div className="text-sm text-gray-500">{t("newNoteFocusDesc")}</div>
+          </div>
+        </div>
+        <div className="flex-shrink-0 inline-flex rounded-lg overflow-hidden border border-gray-200 dark:border-gray-600 self-end sm:self-auto">
+          {["title", "text"].map((target) => (
+            <button
+              key={target}
+              className={`px-3 py-1.5 text-sm font-semibold transition-all duration-200 ${
+                newNoteFocus === target
+                  ? GRADIENT_BUTTON_CLASSES
+                  : "bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700"
+              }`}
+              onClick={() => setNewNoteFocus(target)}
+            >
+              {t(target === "title" ? "newNoteFocusTitle" : "newNoteFocusText")}
+            </button>
+          ))}
         </div>
       </div>
 

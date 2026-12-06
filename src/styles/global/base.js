@@ -73,6 +73,12 @@ html.dark {
   --gk-scroll-thumb: linear-gradient(180deg, var(--gk-chrome-grad-from), var(--gk-chrome-grad-to));
   --gk-scroll-thumb-hover: linear-gradient(180deg, color-mix(in srgb, var(--gk-chrome-grad-from) 82%, #000), color-mix(in srgb, var(--gk-chrome-grad-to) 82%, #000));
   --gk-panel-bg: color-mix(in srgb, var(--gk-chrome-accent) 6%, #ffffff);
+  /* The header's colours as an opaque fill, for the panels and popovers that
+     open from it (settings, admin, notifications, sync status). */
+  --gk-chrome-fill:
+    linear-gradient(180deg, var(--gk-statusbar) 0, transparent 72px),
+    linear-gradient(100deg, var(--gk-chrome-1) 0%, var(--gk-chrome-2) 52%, var(--gk-chrome-3) 100%),
+    var(--gk-chrome-solid);
   --gk-panel-card: color-mix(in srgb, var(--gk-chrome-accent) 4%, #ffffff);
   /* Mobile sheets (Sheet.jsx) not given a background of their own. */
   --gk-sheet-bg: color-mix(in srgb, var(--gk-chrome-accent) 7%, #f3f3f6);

@@ -574,14 +574,15 @@ html.gk-custom-bg:not(.dark) .gk-section-label {
    floating multi-select dock at the top of the page. The dock itself
    stays position:fixed so it follows scroll, but without this padding
    the dock would overlap the 3 creation buttons when the user is at
-   scrollTop=0. Padding only kicks in while multi-mode is active and
-   transitions for a smooth in/out. */
+   scrollTop=0. Padding only kicks in while multi-mode is active. */
 .multi-select-content-shim {
   padding-top: 0;
   /* No padding-top transition: layout reflow over 220ms is expensive on mobile
      and feels like a sluggish auto-scroll. Padding flips instantly; the dock
      itself still slides in via its own multiDockIn animation, and onStartMulti/
-     onExitMulti compensate scrollY so the user's view never visibly shifts. */
+     onExitMulti compensate scrollY so the user's view never visibly shifts.
+     What is still moved (at the top of the page) eases with a transform
+     (useMultiSelect, data-multi-shift): compositor only, no reflow. */
 }
 .multi-select-content-shim[data-multimode="true"] {
   /* Symmetric breathing: same 8px gap below the dock as above it.

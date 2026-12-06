@@ -14,23 +14,49 @@ const getShimPadding = () => {
   return shim ? parseFloat(getComputedStyle(shim).paddingTop) || 0 : 0;
 };
 
+const SHIFT_MS = 220;
+const SHIFT_EASING = "cubic-bezier(.22,.61,.36,1)";
+
+// The blocks of the content that slide when the padding moves them (marked
+// data-multi-shift; the ones holding a fixed element stay out of it).
+const getShiftTargets = () => [...document.querySelectorAll(".multi-select-content-shim [data-multi-shift]")];
+
+// Slides each block from where it was to where it is now: the layout changes
+// at once, the transform (compositor only, no reflow) eases the move.
+const slideFrom = (targets, tops) => {
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  targets.forEach((el, i) => {
+    if (!el.isConnected) return;
+    const shift = tops[i] - el.getBoundingClientRect().top;
+    if (Math.abs(shift) < 1) return;
+    el.animate(
+      [{ transform: `translateY(${shift}px)` }, { transform: "translateY(0)" }],
+      { duration: SHIFT_MS, easing: SHIFT_EASING },
+    );
+  });
+};
+
 // Applies a mode change, then scrolls by exactly what the shim's padding
 // gained or lost, so the visible notes stay where they were. Only the
 // change counts: on desktop the shim already has a base padding. At the
 // very top, the dock pushes the content down instead, so the creation
-// buttons show below it.
+// buttons show below it: that move is eased rather than abrupt.
 const keepContentInPlace = (applyChange) => {
   const scrollEl = getNotesScrollTarget();
   const scrollX = scrollEl ? scrollEl.scrollLeft : window.scrollX;
   const scrollY = scrollEl ? scrollEl.scrollTop : window.scrollY;
   const padBefore = getShimPadding();
+  const targets = getShiftTargets();
+  const tops = targets.map((el) => el.getBoundingClientRect().top);
   applyChange();
   requestAnimationFrame(() => {
     const delta = getShimPadding() - padBefore;
-    if (!delta || (delta > 0 && scrollY < 1)) return;
-    const target = { left: scrollX, top: Math.max(0, scrollY + delta), behavior: "instant" };
-    if (scrollEl) scrollEl.scrollTo(target);
-    else window.scrollTo(target);
+    if (delta && !(delta > 0 && scrollY < 1)) {
+      const target = { left: scrollX, top: Math.max(0, scrollY + delta), behavior: "instant" };
+      if (scrollEl) scrollEl.scrollTo(target);
+      else window.scrollTo(target);
+    }
+    slideFrom(targets, tops);
   });
 };
 
