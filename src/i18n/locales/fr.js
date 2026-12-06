@@ -627,7 +627,7 @@ loginUnexpectedError: "Impossible de se connecter. Vérifiez votre réseau et r�
   photoRemoved: "Photo supprimée",
 
   // Sync status
-  syncStatusSynced: "Tout est sauvegardé dans le cloud",
+  syncStatusSynced: "Tout est sauvegardé sur le serveur",
   syncStatusPending: "Modifications locales en attente",
   syncStatusSyncing: "Synchronisation en cours...",
   syncStatusOffline: "Serveur indisponible, sauvegardé localement",

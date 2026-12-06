@@ -8,6 +8,7 @@
 
 ### 🔄 Changed
 - **Settings and Admin panels, notifications and sync status take the header's colours** on desktop, as they already did on phones.
+- **The sync status says "saved to the server"** instead of "saved to cloud".
 
 ### 🐛 Fixed
 - **A new numbered list starts at 1** (issue #36): made with the toolbar button or Ctrl+Shift+7 after a title or any text, it continued the list above. Type "4. " to go on from a list on purpose.

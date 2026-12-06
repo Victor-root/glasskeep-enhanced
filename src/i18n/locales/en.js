@@ -627,7 +627,7 @@ loginUnexpectedError: "Unable to sign in. Check your connection and try again.",
   photoRemoved: "Photo removed",
 
   // Sync status
-  syncStatusSynced: "All changes saved to cloud",
+  syncStatusSynced: "All changes saved to the server",
   syncStatusPending: "Local changes waiting to sync",
   syncStatusSyncing: "Syncing with server...",
   syncStatusOffline: "Server unavailable, saved locally",
