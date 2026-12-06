@@ -82,6 +82,7 @@ export default function NoteModalBody({
   toolbarMount,
   editorToolbarMode,
   pasteMode,
+  newNoteFocus,
   // checklist
   mItems,
   setMItems,
@@ -174,7 +175,7 @@ export default function NoteModalBody({
             <RichTextEditor
               key={activeId || "new"}
               {...richTextProps}
-              autoFocus={!noteId && !mTitle}
+              autoFocus={!noteId && !mTitle && newNoteFocus === "text"}
               minHeightClass="min-h-[160px]"
             />
           </div>

@@ -170,6 +170,7 @@ export default function App() {
     edgeToEdgePortrait, setEdgeToEdgePortrait,
     editorToolbarMode, setEditorToolbarMode,
     pasteMode, setPasteMode,
+    newNoteFocus, setNewNoteFocus,
     notificationsPosition, setNotificationsPosition,
     notificationsPositionMobile, setNotificationsPositionMobile,
     notificationsSound, setNotificationsSound,
@@ -914,6 +915,7 @@ export default function App() {
       checklistRemoveSectionBehavior={checklistRemoveSectionBehavior}
       editorToolbarMode={editorToolbarMode}
       pasteMode={pasteMode}
+      newNoteFocus={newNoteFocus}
       onConvertNoteType={convertNoteType}
       onDuplicateNote={duplicateActiveNote}
       initialDrawMode={initialDrawMode}
@@ -1173,6 +1175,8 @@ export default function App() {
         setEditorToolbarMode={setEditorToolbarMode}
         pasteMode={pasteMode}
         setPasteMode={setPasteMode}
+        newNoteFocus={newNoteFocus}
+        setNewNoteFocus={setNewNoteFocus}
         notificationsPosition={notificationsPosition}
         setNotificationsPosition={setNotificationsPosition}
         notificationsPositionMobile={notificationsPositionMobile}
@@ -1389,6 +1393,7 @@ export default function App() {
           applyNoteIcon={applyNoteIcon}
           editorToolbarMode={editorToolbarMode}
           pasteMode={pasteMode}
+          newNoteFocus={newNoteFocus}
           checklistInsertPosition={checklistInsertPosition}
           checklistRemoveSectionBehavior={checklistRemoveSectionBehavior}
           reminderTimeChips={reminderTimeChips}

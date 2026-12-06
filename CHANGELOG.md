@@ -4,6 +4,7 @@
 
 ### ➕ Added
 - 🏠 **The logo takes you back to All notes** (issue #37): click the logo or the app name, on a computer or a phone, to leave a tag, the archive, the trash or a search for the full list of notes.
+- ⌨️ **Choose where the cursor goes in a new note** (issue #38): in Settings → Notes, *Cursor in a new note* puts it in the title or in the text (the default), for a text note or a checklist.
 
 ### 🐛 Fixed
 - **A new numbered list starts at 1** (issue #36): made with the toolbar button or Ctrl+Shift+7 after a title or any text, it continued the list above. Type "4. " to go on from a list on purpose.

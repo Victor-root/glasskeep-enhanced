@@ -188,6 +188,7 @@ export default function NoteModal({
   checklistRemoveSectionBehavior,
   editorToolbarMode,
   pasteMode,
+  newNoteFocus,
   // note type conversion (text <-> checklist)
   onConvertNoteType,
   onDuplicateNote,
@@ -758,6 +759,7 @@ export default function NoteModal({
               drawToolbarMount={setDrawToolbarEl}
               toolbarSlotRef={setToolbarSlot}
               titleInputRef={modalTitleInputRef}
+              autoFocusTitle={!activeNoteObj && !mTitle && newNoteFocus === "title" && (mType === "text" || mType === "checklist")}
               // AI toggle in the header (mobile/non-sidebar only)
               noteAiAvailable={noteAiAvailable}
               noteAiSidebarLayout={noteAiSidebarLayout}
@@ -827,6 +829,7 @@ export default function NoteModal({
               toolbarMount={toolbarMount}
               editorToolbarMode={editorToolbarMode}
               pasteMode={pasteMode}
+              newNoteFocus={newNoteFocus}
               mItems={mItems}
               setMItems={setMItems}
               syncChecklistItems={syncChecklistItems}

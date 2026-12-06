@@ -1063,6 +1063,10 @@ loginUnexpectedError: "Unable to sign in. Check your connection and try again.",
   pasteBehaviorPlain: "Plain text",
   pasteBehaviorRichDesc: "Ctrl+V keeps formatting from sources like Word or web pages. Ctrl+Shift+V still pastes plain text.",
   pasteBehaviorPlainDesc: "Ctrl+V always strips formatting and pastes plain text, like Ctrl+Shift+V.",
+  newNoteFocus: "Cursor in a new note",
+  newNoteFocusDesc: "Where the cursor goes when you create a text note or a checklist.",
+  newNoteFocusTitle: "Title",
+  newNoteFocusText: "Text",
 
   // Edit-mode link affordances (only used when read mode is OFF)
   openLink: "Open",

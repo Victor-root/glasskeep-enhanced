@@ -50,6 +50,9 @@ export default function ModalHeader({
   // External ref to the title <textarea> so the parent can focus it
   // from the body editor (e.g. Shift+Tab returns to the title).
   titleInputRef,
+  // The title takes the cursor as the modal opens (a new note, per the
+  // "Cursor in a new note" setting).
+  autoFocusTitle = false,
   // Rich-text editor toolbar is portaled into this slot (a ref to the
   // div we render below the header row, inside the sticky wrapper).
   toolbarSlotRef,
@@ -173,6 +176,7 @@ export default function ModalHeader({
               onChange={handleTitleChange}
               onKeyDown={handleTitleKeyDown}
               placeholder={t("noteTitle")}
+              autoFocus={autoFocusTitle}
             />
           )
         )}

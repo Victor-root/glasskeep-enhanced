@@ -43,7 +43,7 @@ export default function SecondaryNoteInstance({
   dark, windowWidth, isLandscapeMobile, isWebView, edgeToEdgeLandscape,
   tagFilter, setTagFilter, tagsWithCounts,
   logoLibrary, addLogoToLibrary, deleteLogoFromLibrary, applyNoteIcon,
-  editorToolbarMode, pasteMode, checklistInsertPosition, checklistRemoveSectionBehavior,
+  editorToolbarMode, pasteMode, newNoteFocus, checklistInsertPosition, checklistRemoveSectionBehavior,
   reminderTimeChips, onReminderTimeChipsChange,
   aiAssistantEnabled,
   syncState,
@@ -343,6 +343,7 @@ export default function SecondaryNoteInstance({
       checklistRemoveSectionBehavior={checklistRemoveSectionBehavior}
       editorToolbarMode={editorToolbarMode}
       pasteMode={pasteMode}
+      newNoteFocus={newNoteFocus}
       onConvertNoteType={convertNoteType}
       onDuplicateNote={duplicateActiveNote}
       initialDrawMode={initialDrawMode}
