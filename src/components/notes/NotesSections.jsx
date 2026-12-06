@@ -83,7 +83,7 @@ function NotesSections({
   };
 
   return (
-      <main className="px-4 sm:px-6 md:px-8 lg:px-12 pb-12">
+      <main data-multi-shift className="px-4 sm:px-6 md:px-8 lg:px-12 pb-12">
         {activeTagFilter === "TRASHED" && (pinned.length > 0 || others.length > 0) && !multiMode && (
           <div className="flex justify-end mb-4">
             <button
