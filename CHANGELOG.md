@@ -1,6 +1,6 @@
 # 📋 Changelog
 
-## 🚀 v2.8.1 (unreleased)
+## 🚀 v2.8.1 (2026-12-18)
 
 ⚠️ **Critical security update, install it as soon as possible.** It fixes a critical flaw in Node.js (CVE-2026-143945): a malformed request could crash the server, or worse, without any login. The update installs the fixed Node.js 26.15.1 by itself.
 
