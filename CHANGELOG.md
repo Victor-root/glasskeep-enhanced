@@ -2,18 +2,20 @@
 
 ## 🚀 v2.8.1 (unreleased)
 
+⚠️ **Critical security update, install it as soon as possible.** It fixes a critical flaw in Node.js (CVE-2026-143945): a malformed request could crash the server, or worse, without any login. The update installs the fixed Node.js 26.15.1 by itself.
+
 ### ➕ Added
-- 🏠 **The logo takes you back to All notes** (issue #37): click the logo or the app name, on a computer or a phone, to leave a tag, the archive, the trash or a search for the full list of notes.
-- ⌨️ **Choose where the cursor goes in a new note** (issue #38): in Settings → Notes, *Cursor in a new note* puts it in the title or in the text (the default), for a text note or a checklist.
+- 🏠 **The logo takes you back to All notes** (issue #37).
+- ⌨️ **Choose where the cursor goes in a new note**, title or text, in Settings → Notes (issue #38).
 
 ### 🔄 Changed
-- **Settings and Admin panels, notifications and sync status take the header's colours** on desktop, as they already did on phones.
-- **The sync status says "saved to the server"** instead of "saved to cloud".
-- **Selection mode eases the content down and back up** at the top of the page, instead of making it jump.
+- Settings, Admin, notifications and sync status panels take the header's colours on desktop.
+- Selection mode eases the content in and out instead of making it jump.
 
 ### 🐛 Fixed
-- **Security: Node.js 26.15.1 or later is now required** (CVE-2026-143945, a flaw in its JSON parser). Updates now also install a newer Node.js of the same major when a release asks for it.
-- **A new numbered list starts at 1** (issue #36): made with the toolbar button or Ctrl+Shift+7 after a title or any text, it continued the list above. Type "4. " to go on from a list on purpose.
+- Node.js 26.15.1 is now required, and updates install a newer Node.js of the same major when a release asks for it.
+- A new numbered list starts at 1 instead of continuing the list above (issue #36).
+- Various fixes.
 
 ### 🛠️ Upgrade
 
