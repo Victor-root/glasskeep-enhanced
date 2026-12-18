@@ -171,6 +171,15 @@ node_major() {
     node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0
 }
 
+node_version() {
+    node -p 'process.versions.node' 2>/dev/null || echo 0
+}
+
+# Whether version $1 is older than version $2 (x.y.z).
+version_lt() {
+    [[ "$1" != "$2" && "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n1)" == "$1" ]]
+}
+
 # What the panel shows for a build: a beta's version carries its commit,
 # since betas share their version (buildLabel in services/buildInfo.js).
 build_label() {
@@ -453,21 +462,23 @@ if [[ -z "$HANDOFF" ]] && grep -q "GK_UPDATE_HANDOFF" "$NEW_SCRIPT" 2>/dev/null;
 fi
 
 # ── Step 2: Node.js runtime ──────────────────────────────────────────────────
-# The release names the Node major it runs on (package.json engines).
+# The release names the oldest Node.js it runs on (package.json engines):
+# a newer major, or a patch release that fixes a security flaw.
 # Upgrading before the install gets the native modules built for it.
 CURRENT_STEP=2
 CURRENT_ACTION="upgrading Node.js"
-REQUIRED_NODE_MAJOR="$(cd "$INSTALL_DIR" && node -p '(require("./package.json").engines?.node || "").match(/\d+/)?.[0] || ""' 2>/dev/null || true)"
-if [[ -n "$REQUIRED_NODE_MAJOR" && "$(node_major)" -lt "$REQUIRED_NODE_MAJOR" ]]; then
-    write_status "upgrading_runtime" "$CURRENT_STEP" "Upgrading Node.js to v${REQUIRED_NODE_MAJOR}..." ""
-    echo "[self-update] upgrading Node.js from $(node --version) to v${REQUIRED_NODE_MAJOR}"
+REQUIRED_NODE="$(cd "$INSTALL_DIR" && node -p 'require("./server/services/semver").requiredNodeVersion(require("./package.json")) || ""' 2>/dev/null || true)"
+REQUIRED_NODE_MAJOR="${REQUIRED_NODE%%.*}"
+if [[ -n "$REQUIRED_NODE" ]] && version_lt "$(node_version)" "$REQUIRED_NODE"; then
+    write_status "upgrading_runtime" "$CURRENT_STEP" "Upgrading Node.js to v${REQUIRED_NODE}..." ""
+    echo "[self-update] upgrading Node.js from $(node --version) to v${REQUIRED_NODE} or later"
     curl -fsSL "https://deb.nodesource.com/setup_${REQUIRED_NODE_MAJOR}.x" | bash -
     # Waits for an apt run already holding the lock (unattended upgrades)
     # instead of failing the update on it.
     DEBIAN_FRONTEND=noninteractive apt-get install -y -o DPkg::Lock::Timeout=300 nodejs
     echo "[self-update] Node.js is now $(node --version)"
-    if [[ "$(node_major)" -lt "$REQUIRED_NODE_MAJOR" ]]; then
-        CURRENT_ACTION="Node.js v${REQUIRED_NODE_MAJOR} could not be installed"
+    if version_lt "$(node_version)" "$REQUIRED_NODE"; then
+        CURRENT_ACTION="Node.js v${REQUIRED_NODE} could not be installed"
         false
     fi
 fi

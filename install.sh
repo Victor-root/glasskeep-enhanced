@@ -46,7 +46,10 @@ SERVICE_NAME="glass-keep"
 SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
 UPDATER_SERVICE_NAME="glass-keep-updater"
 UPDATER_SERVICE_FILE="/etc/systemd/system/${UPDATER_SERVICE_NAME}.service"
-NODE_MAJOR=26
+# The oldest Node.js the app runs on (package.json engines): a security
+# release can raise it within the same major.
+NODE_MIN_VERSION="26.15.1"
+NODE_MAJOR="${NODE_MIN_VERSION%%.*}"
 
 # ── Language detection ────────────────────────────────────────────────────────
 detect_lang() {
@@ -920,12 +923,12 @@ get_server_ip() {
 
 # ── Node.js installation ───────────────────────────────────────────────────────
 install_nodejs() {
-    local current_major=0
+    local current="0.0.0"
     if command -v node &>/dev/null; then
-        current_major=$(node -e "process.stdout.write(process.version.split('.')[0].replace('v',''))" 2>/dev/null || echo 0)
+        current=$(node -p "process.versions.node" 2>/dev/null || echo 0.0.0)
     fi
 
-    if [[ "$current_major" -ge "$NODE_MAJOR" ]]; then
+    if [[ "$(printf '%s\n%s\n' "$current" "$NODE_MIN_VERSION" | sort -V | head -n1)" == "$NODE_MIN_VERSION" ]]; then
         # shellcheck disable=SC2059
         success "$(printf "$MSG_NODE_OK" "$(node --version)")"
         return
@@ -1341,7 +1344,7 @@ action_update() {
     step "$(printf "$MSG_STEP_PULL" "$latest_tag")" \
         bash -c "cd '${INSTALL_DIR}' && git fetch --depth=1 origin '+refs/tags/${latest_tag}:refs/tags/${latest_tag}' && git reset --hard 'refs/tags/${latest_tag}' && git branch | grep -v '^\* ' | xargs -r git branch -D 2>/dev/null || true"
 
-    # A release can move to a newer Node.js major (NODE_MAJOR).
+    # A release can require a newer Node.js (NODE_MIN_VERSION).
     install_nodejs
 
     # npm ci rebuilds node_modules from the release's lockfile, so native

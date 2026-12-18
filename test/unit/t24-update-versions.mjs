@@ -12,7 +12,7 @@ import { runner } from "../federation/lib.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, "..", "..");
 const require = createRequire(import.meta.url);
-const { compareVersions, isStrictlyNewer, isPrerelease } = require(path.join(ROOT, "server", "services", "semver.js"));
+const { compareVersions, isStrictlyNewer, isPrerelease, requiredNodeVersion } = require(path.join(ROOT, "server", "services", "semver.js"));
 const { buildLabel, dbCompatOf } = require(path.join(ROOT, "server", "services", "buildInfo.js"));
 const t = runner("Les numéros de version du canal bêta");
 
@@ -37,5 +37,12 @@ t.check("une bêta est étiquetée avec son commit, une stable non",
     && buildLabel("2.8.0-beta", null) === "2.8.0-beta");
 t.check("le niveau de format de la base vaut 1 pour une version qui ne le déclare pas",
   dbCompatOf({}) === 1 && dbCompatOf({ glasskeep: { dbCompat: 3 } }) === 3 && dbCompatOf({ glasskeep: { dbCompat: "x" } }) === 1);
+t.check("le Node.js minimum se lit dans engines, version complète comprise",
+  requiredNodeVersion({ engines: { node: ">=26.15.1 <27" } }) === "26.15.1"
+    && requiredNodeVersion({ engines: { node: ">=26 <27" } }) === "26.0.0"
+    && requiredNodeVersion({}) === null);
+t.check("un Node.js de la même majeure mais sans le correctif est trop ancien",
+  compareVersions("26.13.0", requiredNodeVersion({ engines: { node: ">=26.15.1 <27" } })) === -1
+    && compareVersions("26.15.1", "26.15.1") === 0);
 
 process.exit(t.summary() ? 0 : 1);

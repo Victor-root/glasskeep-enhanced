@@ -60,4 +60,11 @@ function isPrerelease(v) {
   return !!parseSemver(v)?.pre.length;
 }
 
-module.exports = { compareVersions, isStrictlyNewer, isPrerelease };
+// The oldest Node.js a release runs on (its package.json engines), as
+// x.y.z, or null. Shared with scripts/self-update.sh.
+function requiredNodeVersion(pkg) {
+  const v = (pkg?.engines?.node || "").match(/\d+(\.\d+){0,2}/)?.[0];
+  return v ? `${v}.0.0`.split(".").slice(0, 3).join(".") : null;
+}
+
+module.exports = { compareVersions, isStrictlyNewer, isPrerelease, requiredNodeVersion };

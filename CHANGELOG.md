@@ -12,7 +12,12 @@
 - **Selection mode eases the content down and back up** at the top of the page, instead of making it jump.
 
 ### 🐛 Fixed
+- **Security: Node.js 26.15.1 or later is now required** (CVE-2026-143945, a flaw in its JSON parser). Updates now also install a newer Node.js of the same major when a release asks for it.
 - **A new numbered list starts at 1** (issue #36): made with the toolbar button or Ctrl+Shift+7 after a title or any text, it continued the list above. Type "4. " to go on from a list on purpose.
+
+### 🛠️ Upgrade
+
+Nothing to do by hand: the one-click update (and `install.sh`'s update option) installs Node.js 26.15.1 before the new version, and Docker users get it with the new image.
 
 ## 🚀 v2.8.0 (2026-12-01)
 

@@ -21,6 +21,7 @@ const { spawn, spawnSync, execFile } = require("child_process");
 
 const pkg = require("../../package.json");
 const { getBuildInfo } = require("./buildInfo");
+const { compareVersions, requiredNodeVersion } = require("./semver");
 const {
     NATIVE_DEFAULTS,
     detectMode,
@@ -300,10 +301,9 @@ function installedNodeMajor() {
 // from looping on every start; the admin panel shows its outcome.
 function completeRuntimeUpgrade(log = console) {
     if (detectMode() !== "native") return;
-    const required = Number((pkg.engines?.node || "").match(/\d+/)?.[0]);
+    const required = requiredNodeVersion(pkg);
     const build = getBuildInfo();
-    const running = Number(process.versions.node.split(".")[0]);
-    if (!required || running >= required) return;
+    if (!required || compareVersions(process.versions.node, required) !== -1) return;
     const updaterUnit = process.env.UPDATER_UNIT || NATIVE_DEFAULTS.updaterService;
     const marker = path.join(getDataDir(), ".runtime-upgrade-attempt");
     const deadline = Date.now() + 10 * 60 * 1000;
