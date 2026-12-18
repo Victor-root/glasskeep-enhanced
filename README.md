@@ -6,8 +6,8 @@
 
 [![Easy install](https://img.shields.io/badge/Easy-install%20script-2ea44f?style=for-the-badge\&logo=gnubash\&logoColor=white)](https://github.com/Victor-root/glasskeep-enhanced#-installation)
 [![Docker](https://img.shields.io/badge/Docker-GHCR-2496ED?style=for-the-badge\&logo=docker\&logoColor=white)](https://github.com/Victor-root/glasskeep-enhanced#-docker-installation)
-[![Android](https://img.shields.io/badge/Android-APK-3DDC84?style=for-the-badge\&logo=android\&logoColor=white)](https://github.com/Victor-root/glasskeep-enhanced/releases/download/v2.8.1/GlassKeep-v1.6.0.apk)
-[![Android TV](https://img.shields.io/badge/Android%20TV-supported-3DDC84?style=for-the-badge\&logo=androidtv\&logoColor=white)](https://github.com/Victor-root/glasskeep-enhanced/releases/download/v2.8.1/GlassKeep-v1.6.0.apk)
+[![Android](https://img.shields.io/badge/Android-APK-3DDC84?style=for-the-badge\&logo=android\&logoColor=white)](https://github.com/Victor-root/glasskeep-enhanced/releases/download/v2.8.0/GlassKeep-v1.6.0.apk)
+[![Android TV](https://img.shields.io/badge/Android%20TV-supported-3DDC84?style=for-the-badge\&logo=androidtv\&logoColor=white)](https://github.com/Victor-root/glasskeep-enhanced/releases/download/v2.8.0/GlassKeep-v1.6.0.apk)
 [![PWA](https://img.shields.io/badge/PWA-ready-5A0FC8?style=for-the-badge\&logo=pwa\&logoColor=white)](https://github.com/Victor-root/glasskeep-enhanced)
 
 <a href="https://victor-root.github.io/glasskeep-enhanced/"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/website-dark.webp"><img width="820" alt="The GlassKeep website: the feature list, real screenshots, the six workspace themes, and the install instructions" src=".github/assets/website-light.webp" /></picture></a>
@@ -46,7 +46,7 @@ The complete list is in [`IMPROVEMENTS.md`](./IMPROVEMENTS.md).
 
 The same APK runs on phones, tablets and Android TV: the app picks the TV layout (made for the couch and the D-pad) on its own. It is a WebView wrapper around your server, so it does not change with every release.
 
-[Download latest Android APK](https://github.com/Victor-root/glasskeep-enhanced/releases/download/v2.8.1/GlassKeep-v1.6.0.apk)
+[Download latest Android APK](https://github.com/Victor-root/glasskeep-enhanced/releases/download/v2.8.0/GlassKeep-v1.6.0.apk)
 
 [![Get it on Omnify](https://victor-root.github.io/Omnify/assets/get-it-on-omnify.svg)](https://victor-root.github.io/Omnify/add?url=https%3A%2F%2Fgithub.com%2FVictor-root%2Fglasskeep-enhanced) <a href="https://github.com/Victor-root/glasskeep-enhanced/releases"><img src="docs/badges/get-it-on-github.svg" alt="Get it on GitHub"/></a>
 
